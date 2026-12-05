@@ -1,0 +1,2564 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>KDYS - Kurumsal Ekran Oynatıcı</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #0b1120;
+      color: #f8fafc;
+    }
+
+    #app {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* ==========================================================================
+       1. YEMEKHANE EKRANI (SPLIT-SCREEN)
+       ========================================================================== */
+    .dining-container {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      width: 100%;
+      background: radial-gradient(circle at top right, #1e293b, #0f172a 70%);
+    }
+
+    .dining-header {
+      height: 90px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 40px;
+      z-index: 10;
+    }
+    .dining-header .brand {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .dining-header .logo-badge {
+      width: 54px;
+      height: 54px;
+      background: linear-gradient(135deg, #10b981, #047857);
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 24px;
+      color: #ffffff;
+      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.3);
+    }
+    .dining-header .inst-logo {
+      height: 58px;
+      max-width: 140px;
+      object-fit: contain;
+      border-radius: 10px;
+      filter: drop-shadow(0 4px 10px rgba(0,0,0,0.3));
+    }
+    .dining-header .title-group h1 {
+      font-size: clamp(20px, 1.6vw, 25px);
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      color: #ffffff;
+      line-height: 1.15;
+    }
+    .dining-header .title-group p {
+      font-size: 12px;
+      color: #94a3b8;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+    .dining-header .clock-group {
+      text-align: right;
+    }
+    .dining-header .clock-time {
+      font-size: clamp(28px, 2.2vw, 34px);
+      font-weight: 900;
+      color: #38bdf8;
+      letter-spacing: 1px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    .dining-header .clock-date {
+      font-size: 13px;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    .dining-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      padding: 14px 20px;
+      gap: 16px;
+      overflow: hidden;
+    }
+
+    /* Sol Ana Alan (Kalan alanın 2 sütun halinde dağılımı: Aktif Öğün + Sıradaki Öğünler) */
+    .main-zone {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .meals-3col-layout {
+      display: flex;
+      gap: 16px;
+      width: 100%;
+      height: 100%;
+      flex: 1;
+      min-height: 0;
+    }
+    .active-meal-card {
+      flex: 1.15;
+      min-width: 0;
+      height: 100%;
+      background: rgba(30, 41, 59, 0.5);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+      overflow: hidden;
+    }
+    .upcoming-meals-col {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden;
+    }
+    .upcoming-meal-card {
+      flex: 1;
+      min-height: 0;
+      background: rgba(30, 41, 59, 0.45);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+      overflow: hidden;
+    }
+    .upcoming-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      flex-shrink: 0;
+    }
+    .upcoming-badge {
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 2.5px 7px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      color: white;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .badge-timeslot-pill {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+    .badge-date-pill {
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #7dd3fc;
+    }
+    .badge-timeslot-pill-sm {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+    .badge-date-pill-sm {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+    .upcoming-cal-pill {
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #fbbf24;
+    }
+    .upcoming-items-list {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 3px;
+      overflow: hidden;
+    }
+    .upcoming-item-row {
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      border-radius: 8px;
+      padding: 3px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex: 1;
+      min-height: 0;
+    }
+    .upcoming-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 1px solid rgba(255,255,255,0.1);
+      flex-shrink: 0;
+    }
+    .upcoming-emoji {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: rgba(30, 41, 59, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .upcoming-item-name {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #f1f5f9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .upcoming-allergen-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: #f87171;
+      background: rgba(239,68,68,0.12);
+      border: 1px solid rgba(239,68,68,0.25);
+      padding: 1px 5px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .upcoming-cal-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: #fbbf24;
+      background: rgba(251,191,36,0.1);
+      border: 1px solid rgba(251,191,36,0.2);
+      padding: 1px 5px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .badge-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 2px;
+    }
+    .badge {
+      font-size: 14px;
+      font-weight: 800;
+      padding: 5px 12px;
+      border-radius: 9px;
+      letter-spacing: 0.5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .badge-primary {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: white;
+      box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
+    }
+    .badge-switched {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: white;
+      box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);
+    }
+    .calorie-pill {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #fbbf24;
+    }
+
+    .dishes-list {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .dish-card {
+      background: rgba(30, 41, 59, 0.6);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 5px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-height: 0;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .dish-card:hover {
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+    .dish-icon, .dish-thumb {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+      object-fit: cover;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .dish-name {
+      font-size: 15.5px;
+      font-weight: 800;
+      color: #ffffff;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dish-category {
+      display: none;
+    }
+
+    .dietary-footer {
+      display: none;
+    }
+
+    /* Sağ Yan Alan (1080x1920 / 9:16 Portre En-Boy Oranı Sabit, Dikey Afiş/Video/Haftalık Menü) */
+    .side-zone {
+      height: 100%;
+      aspect-ratio: 9 / 16;
+      flex: 0 0 auto;
+      max-width: 42%;
+      display: flex;
+      position: relative;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(15, 23, 42, 0.6);
+    }
+    .side-card {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.8s ease-in-out, transform 0.8s ease;
+      transform: scale(0.98);
+      display: flex;
+      flex-direction: column;
+      padding: 14px 16px;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .side-card.active {
+      opacity: 1;
+      transform: scale(1);
+      pointer-events: auto;
+    }
+    .side-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+    .side-card-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #38bdf8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .side-dishes-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+      min-height: 0;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+    .side-dish-item {
+      background: rgba(30, 41, 59, 0.5);
+      border-radius: 8px;
+      padding: 4px 10px;
+      border-left: 3px solid #10b981;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex: 1;
+      min-height: 0;
+    }
+    .side-dish-day {
+      font-weight: 700;
+      color: #38bdf8;
+      font-size: 11.5px;
+      width: 90px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .side-dish-name {
+      font-weight: 600;
+      color: #f1f5f9;
+      font-size: 11.5px;
+      text-align: right;
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Haftalık Menü Takvimi 3 Öğün Satırları (Kahvaltı, Öğle, Akşam) */
+    .weekly-days-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+      min-height: 0;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+    .weekly-day-card {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      padding: 3px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex: 1;
+      min-height: 0;
+    }
+    .weekly-day-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      padding-bottom: 2px;
+      margin-bottom: 2px;
+    }
+    .weekly-day-title {
+      font-size: 11px;
+      font-weight: 800;
+      color: #38bdf8;
+      text-transform: capitalize;
+    }
+    .weekly-day-meals {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5px;
+      flex: 1;
+      justify-content: space-around;
+      min-height: 0;
+    }
+    .weekly-meal-line {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      line-height: 1.15;
+      min-width: 0;
+    }
+    .weekly-meal-badge {
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 1px 4px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+    .weekly-meal-badge.badge-k { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+    .weekly-meal-badge.badge-o { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .weekly-meal-badge.badge-a { background: rgba(56, 189, 248, 0.2); color: #38bdf8; }
+    .weekly-meal-text {
+      color: #cbd5e1;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+
+    /* Alt Kayan Ticker */
+    .dining-ticker {
+      height: 38px;
+      background: #0284c7;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      white-space: nowrap;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .ticker-label {
+      background: #0369a1;
+      padding: 0 16px;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      font-weight: 800;
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      z-index: 2;
+      box-shadow: 4px 0 10px rgba(0,0,0,0.2);
+    }
+    .ticker-content {
+      display: inline-block;
+      padding-left: 100%;
+      animation: ticker 30s linear infinite;
+      font-size: 14.5px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+    @keyframes ticker {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+
+    /* ==========================================================================
+       2. KONFERANS MASA EKRANI (16:9 MASA 1..5)
+       ========================================================================== */
+    .conference-desk-container {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at center, #1e293b, #0f172a 80%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 40px 60px;
+      position: relative;
+    }
+    .desk-number-tag {
+      position: absolute;
+      top: 30px;
+      left: 40px;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #38bdf8;
+      padding: 8px 18px;
+      border-radius: 10px;
+      font-weight: 900;
+      font-size: 16px;
+      letter-spacing: 1px;
+    }
+    .desk-seminar-title {
+      font-size: 26px;
+      font-weight: 800;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-bottom: 20px;
+    }
+    .desk-speaker-box {
+      background: rgba(30, 41, 59, 0.6);
+      backdrop-filter: blur(16px);
+      border: 2px solid rgba(255, 255, 255, 0.1);
+      border-radius: 28px;
+      padding: 40px 70px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5);
+      margin-bottom: 25px;
+      max-width: 85%;
+    }
+    .desk-speaker-name {
+      font-size: 64px;
+      font-weight: 900;
+      color: #ffffff;
+      line-height: 1.1;
+      letter-spacing: -1px;
+      margin-bottom: 12px;
+    }
+    .desk-speaker-title {
+      font-size: 32px;
+      font-weight: 700;
+      color: #38bdf8;
+      margin-bottom: 8px;
+    }
+    .desk-speaker-institution {
+      font-size: 22px;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+
+    /* ==========================================================================
+       3. KONFERANS KÜRSÜ EKRANI (DİKEY 9:16)
+       ========================================================================== */
+    .conference-lectern-container {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at center top, #1e3a8a, #0b1120 70%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      padding: 60px 40px;
+    }
+    .lectern-speaker-name {
+      font-size: 48px;
+      font-weight: 900;
+      color: #ffffff;
+      line-height: 1.2;
+    }
+    .lectern-timer {
+      font-size: 110px;
+      font-weight: 900;
+      color: #10b981;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 40px rgba(16, 185, 129, 0.5);
+      margin: 20px 0;
+    }
+
+    /* ==========================================================================
+       4. ACİL / ZORUNLU YAYIN KATMANI (OVERRIDE OVERLAY)
+       ========================================================================== */
+    #overrideOverlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 99999;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+    }
+    #overrideOverlay.active {
+      display: flex;
+    }
+    .override-pill {
+      position: absolute;
+      top: 24px;
+      right: 28px;
+      background: rgba(239, 68, 68, 0.85);
+      backdrop-filter: blur(10px);
+      color: #fff;
+      font-weight: 800;
+      font-size: 14px;
+      padding: 8px 18px;
+      border-radius: 9999px;
+      box-shadow: 0 8px 20px rgba(239, 68, 68, 0.5);
+      z-index: 10;
+    }
+
+    /* ==========================================================================
+       5. CİHAZ EŞLEŞTİRME VE KURULUM EKRANI (KIOSK PAIRING)
+       ========================================================================== */
+    #pairingScreen {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, #1e293b, #090d16 80%);
+      z-index: 99990;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      padding: 40px;
+      text-align: center;
+    }
+    #pairingScreen.active {
+      display: flex;
+    }
+    .pairing-box {
+      background: rgba(30, 41, 59, 0.7);
+      backdrop-filter: blur(20px);
+      border: 2px solid rgba(56, 189, 248, 0.3);
+      border-radius: 32px;
+      padding: 50px 70px;
+      max-width: 750px;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
+    }
+    .mac-badge {
+      font-size: 38px;
+      font-weight: 900;
+      font-family: monospace;
+      color: #38bdf8;
+      background: rgba(15, 23, 42, 0.8);
+      border: 2px dashed rgba(56, 189, 248, 0.5);
+      padding: 16px 28px;
+      border-radius: 16px;
+      margin: 24px 0;
+      letter-spacing: 2px;
+    }
+    .pulse-dot {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      background: #10b981;
+      border-radius: 50%;
+      margin-right: 8px;
+      box-shadow: 0 0 12px #10b981;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      50% { transform: scale(1.3); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0.7; }
+    }
+
+    .offline-indicator {
+      display: none;
+      position: absolute;
+      bottom: 12px;
+      right: 16px;
+      background: rgba(239, 68, 68, 0.9);
+      color: white;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      z-index: 999;
+    }
+
+    /* =========================================================
+       HAFTALIK TABLO MODU & TAM EKRAN SLAYT MODU (Yüksek Kontrast, Kaydırmasız)
+       ========================================================= */
+    .main-zone-weekly-table {
+      flex: 1 1 auto;
+      width: 100%;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #070d19;
+      border-radius: 18px;
+      border: 2px solid rgba(148, 163, 184, 0.25);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    .wt-header-row {
+      display: flex;
+      border-bottom: 3px solid #38bdf8;
+      flex-shrink: 0;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+    }
+    .wt-header-spacer {
+      width: 56px;
+      flex-shrink: 0;
+      background: #090d16;
+      border-right: 3px solid rgba(148, 163, 184, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+    .wt-header-day {
+      flex: 1;
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #7dd3fc;
+      padding: 10px 6px;
+      text-align: center;
+      border-left: 2px solid rgba(148, 163, 184, 0.28);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      position: relative;
+    }
+    .wt-header-day:nth-child(even) {
+      background: rgba(255, 255, 255, 0.03);
+    }
+    /* MEVCUT GÜN (BUGÜN) ÜST BAŞLIK VURGUSU */
+    .wt-header-day.today {
+      background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%) !important;
+      color: #090d16 !important;
+      font-size: 15.5px;
+      font-weight: 900;
+      border-left: 3px solid #fef08a !important;
+      border-right: 3px solid #fef08a !important;
+      box-shadow: 0 0 25px rgba(251, 191, 36, 0.65);
+      z-index: 3;
+    }
+    .wt-today-pill {
+      display: inline-block;
+      background: #090d16;
+      color: #fbbf24;
+      font-size: 9.5px;
+      font-weight: 900;
+      padding: 1px 8px;
+      border-radius: 999px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    /* ÖĞÜN SATIRLARI ARASI BELİRGİN AYRIM */
+    .wt-meal-row {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      position: relative;
+    }
+    .wt-row-breakfast {
+      background: rgba(245, 158, 11, 0.05);
+      border-bottom: 4px solid #f59e0b;
+    }
+    .wt-row-lunch {
+      background: rgba(16, 185, 129, 0.05);
+      border-bottom: 4px solid #10b981;
+    }
+    .wt-row-dinner {
+      background: rgba(56, 189, 248, 0.05);
+      border-bottom: none;
+    }
+
+    /* SOL ÖĞÜN ETİKET SÜTUNU */
+    .wt-meal-label-col {
+      width: 56px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      flex-shrink: 0;
+      z-index: 2;
+    }
+    .wt-row-breakfast .wt-meal-label-col {
+      background: linear-gradient(180deg, #d97706 0%, #92400e 100%);
+      border-right: 3px solid #fbbf24;
+    }
+    .wt-row-lunch .wt-meal-label-col {
+      background: linear-gradient(180deg, #059669 0%, #065f46 100%);
+      border-right: 3px solid #34d399;
+    }
+    .wt-row-dinner .wt-meal-label-col {
+      background: linear-gradient(180deg, #0284c7 0%, #1e3a8a 100%);
+      border-right: 3px solid #38bdf8;
+    }
+    .wt-section-label {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      color: #ffffff !important;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* GÜN SÜTUNLARI ARASI BELİRGİN AYRIM & KAYDIRMA ÇUBUĞU GİZLEME */
+    .wt-days-row { display: flex; flex: 1; min-width: 0; }
+    .wt-day-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      border-left: 2px solid rgba(148, 163, 184, 0.25);
+      padding: 6px 10px;
+      overflow: hidden;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      gap: 0;
+    }
+    .wt-day-col::-webkit-scrollbar { display: none; }
+    .wt-day-col:nth-child(even) {
+      background: rgba(15, 23, 42, 0.45);
+    }
+    .wt-day-col:nth-child(odd) {
+      background: rgba(30, 41, 59, 0.18);
+    }
+
+    /* MEVCUT GÜN (BUGÜN) SÜTUN VURGUSU */
+    .wt-day-col.today {
+      background: linear-gradient(180deg, rgba(251, 191, 36, 0.22) 0%, rgba(245, 158, 11, 0.14) 100%) !important;
+      border-left: 3px solid #fbbf24 !important;
+      border-right: 3px solid #fbbf24 !important;
+      box-shadow: inset 0 0 24px rgba(251, 191, 36, 0.15);
+      z-index: 2;
+    }
+
+    .wt-item-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #f1f5f9;
+      white-space: normal;
+      word-break: break-word;
+      overflow-wrap: break-word;
+      padding: 3px 0;
+      line-height: 1.22;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.13);
+    }
+    .wt-item-name:last-child { border-bottom: none; }
+    .wt-day-col.today .wt-item-name {
+      color: #fef08a !important;
+      font-weight: 800 !important;
+      border-bottom: 1px solid rgba(251, 191, 36, 0.32);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    }
+    .wt-day-col.today .wt-item-name:last-child { border-bottom: none; }
+
+    /* TAM EKRAN SLAYT MODU (fullscreen_slideshow) KONTEYNERİ */
+    .fullscreen-slideshow-deck {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .fullscreen-slideshow-deck .side-card {
+      width: 100%;
+      height: 100%;
+      border-radius: 18px;
+    }
+  
+    /* Kiosk & Güvenlik Stilleri */
+    .hide-cursor { cursor: none !important; }
+    .kiosk-lock-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      background: rgba(3, 7, 18, 0.92);
+      backdrop-filter: blur(8px);
+      align-items: center;
+      justify-content: center;
+      color: #f8fafc;
+      font-family: inherit;
+    }
+    .kiosk-lock-modal.active { display: flex; animation: fadeIn 0.2s ease-out; }
+    .kiosk-lock-box {
+      background: #0f172a;
+      border: 2px solid #38bdf8;
+      border-radius: 20px;
+      padding: 30px;
+      width: 380px;
+      max-width: 90vw;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.9);
+      text-align: center;
+    }
+    .kiosk-pin-input {
+      width: 100%;
+      height: 48px;
+      font-size: 24px;
+      letter-spacing: 12px;
+      text-align: center;
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 12px;
+      color: #38bdf8;
+      font-weight: 800;
+      margin: 16px 0;
+      outline: none;
+    }
+    .kiosk-pin-input:focus { border-color: #38bdf8; box-shadow: 0 0 15px rgba(56, 189, 248, 0.4); }
+    .kiosk-numpad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .kiosk-num-btn {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #fff;
+      font-size: 20px;
+      font-weight: 800;
+      padding: 14px 0;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.1s;
+    }
+    .kiosk-num-btn:hover { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
+    .kiosk-num-btn:active { transform: scale(0.95); }
+    .kiosk-action-btn {
+      width: 100%;
+      padding: 11px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 13px;
+      border: none;
+      cursor: pointer;
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="app">
+  <div id="offlineBadge" class="offline-indicator">● ÇEVRİMDIŞI ÖNBELLEK</div>
+  <div id="screenContent" style="width:100%; height:100%;"></div>
+</div>
+
+<!-- Zorunlu / Acil Yayın Katmanı (Requirement 7) -->
+<div id="overrideOverlay">
+  <div class="override-pill" id="overrideTimerPill">📢 ÖZEL CANLI YAYIN</div>
+  <div id="overrideMediaContainer" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center;"></div>
+</div>
+
+<!-- Kiosk Eşleştirme ve Cihaz Keşif Ekranı (Requirement 8) -->
+<div id="pairingScreen">
+  <div class="pairing-box">
+    <div style="font-size:16px; font-weight:800; color:#38bdf8; letter-spacing:2px; text-transform:uppercase; margin-bottom:12px;">
+      KURUMSAL DİJİTAL YAYIN SİSTEMİ (KDYS)
+    </div>
+    <h2 style="font-size:38px; font-weight:900; color:#ffffff; margin-bottom:12px;">
+      Ekran Eşleştirme Bekleniyor
+    </h2>
+    <p style="font-size:16px; color:#94a3b8; line-height:1.6;">
+      Bu ekran henüz yönetim panelinde bir konuma atanmamıştır. Yönetim Paneli > <strong>Ekran Yönetimi</strong> sekmesinden aşağıdaki MAC adresini onaylayarak yayını başlatabilirsiniz.
+    </p>
+
+    <div class="mac-badge" id="displayMac">--:--:--:--:--:--</div>
+
+    <div style="display:flex; justify-content:center; gap:30px; font-size:15px; color:#cbd5e1; margin-bottom:24px;">
+      <div>🌐 IP: <strong id="displayIp" style="color:#ffffff;">...</strong></div>
+      <div>🔑 PIN: <strong id="displayPin" style="color:#fbbf24;">...</strong></div>
+      <div>📐 Çözünürlük: <strong id="displayRes" style="color:#ffffff;">...</strong></div>
+    </div>
+
+    <div style="font-size:14px; color:#10b981; font-weight:700;">
+      <span class="pulse-dot"></span> Sunucuya bağlı, panelden onay bekleniyor...
+    </div>
+  </div>
+</div>
+
+<!-- SignalR İstemci Kütüphanesi -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+
+<script>
+  const urlParams = new URLSearchParams(window.location.search);
+  const apiBase = window.location.origin;
+
+  // Cihaz MAC Adresi (URL ?mac= parametresinden gerçek donanım MAC adresi veya localStorage)
+  const urlMac = urlParams.get('mac');
+  let kioskMac = (urlMac ? urlMac.trim().toUpperCase() : null) || localStorage.getItem('kdys_kiosk_mac');
+  if (!kioskMac) {
+    kioskMac = generateVirtualMac();
+  }
+  localStorage.setItem('kdys_kiosk_mac', kioskMac);
+
+  // Acil Durum Sabit Cihaz Kodu Modu (?device=KDYS-DINE-01 açıkça URL'de verilmişse veya acil mod seçilmişse)
+  const isForcedDevice = !!urlParams.get('device') || localStorage.getItem('kdys_force_device_mode') === 'true';
+  let deviceCode = urlParams.get('device') || localStorage.getItem('kdys_device_code') || '';
+  window.kioskScreenType = localStorage.getItem('kdys_screen_type') || '';
+  let pairingPollTimer = null;
+
+  let currentSideSlideIndex = 0;
+  let sideSlideTimer = null;
+  let overrideTimer = null;
+  window.diningConfig = null;
+
+  function generateVirtualMac() {
+    const hex = () => Math.floor((1 + Math.random()) * 0x10000).toString(16).substring(1).toUpperCase().slice(0, 2);
+    return `E4:5F:${hex()}:${hex()}:${hex()}:${hex()}`;
+  }
+
+  function updateTime() {
+    const clockEl = document.getElementById('liveClock');
+    const dateEl = document.getElementById('liveDate');
+    if (clockEl && dateEl) {
+      const now = new Date();
+      clockEl.innerText = now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      dateEl.innerText = now.toLocaleDateString('tr-TR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    }
+  }
+  setInterval(updateTime, 1000);
+
+  // Tarayıcı Seviyesi Ekran Kapanma / Uyku Önleyici (HTML5 Screen Wake Lock API)
+  let screenWakeLock = null;
+  async function requestScreenWakeLock() {
+    if ('wakeLock' in navigator) {
+      try {
+        if (!screenWakeLock || screenWakeLock.released) {
+          screenWakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (e) {}
+    }
+  }
+  requestScreenWakeLock();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') requestScreenWakeLock();
+  });
+  setInterval(requestScreenWakeLock, 30000);
+
+  // Kiosk Handshake (MAC Öncelikli Cihaz Eşleştirme + Acil Durum Sabit Cihaz Kodu Yedeği)
+  async function performHandshake() {
+    try {
+      const res = await fetch(`${apiBase}/api/screens/handshake`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          macAddress: kioskMac,
+          deviceCode: deviceCode,
+          forceDeviceCode: isForcedDevice,
+          resolution: `${window.innerWidth}x${window.innerHeight}`
+        })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.paired) {
+          if (pairingPollTimer) { clearInterval(pairingPollTimer); pairingPollTimer = null; }
+          deviceCode = data.deviceCode;
+          window.kioskScreenType = data.type || window.kioskScreenType || '';
+          localStorage.setItem('kdys_device_code', deviceCode);
+          if (window.kioskScreenType) localStorage.setItem('kdys_screen_type', window.kioskScreenType);
+          document.getElementById('pairingScreen').classList.remove('active');
+          
+          if (data.activeOverride) {
+            applyEmergencyOverride(data.activeOverride);
+          }
+
+          loadScreenContent();
+        } else {
+          // Eşleşmemiş: MAC henüz onaylanmamış, eşleştirme ekranını göster ve 4 sn'de bir yokla
+          if (!isForcedDevice) {
+            deviceCode = '';
+            localStorage.removeItem('kdys_device_code');
+          }
+          document.getElementById('displayMac').innerText = data.macAddress || kioskMac;
+          document.getElementById('displayPin').innerText = data.pairingCode || '123456';
+          document.getElementById('displayRes').innerText = `${window.innerWidth}x${window.innerHeight}`;
+          document.getElementById('displayIp').innerText = window.location.hostname;
+          document.getElementById('pairingScreen').classList.add('active');
+          if (!pairingPollTimer) {
+            pairingPollTimer = setInterval(performHandshake, 4000);
+          }
+        }
+      }
+    } catch(err) {
+      console.warn("Handshake yapılamadı:", err);
+      // Sunucuya erişilemiyorsa ve önceden kayıtlı cihaz kodu varsa çevrimdışı önbellekten yayına devam et
+      if (deviceCode) {
+        document.getElementById('pairingScreen').classList.remove('active');
+        loadScreenContent();
+      }
+    }
+  }
+
+  // =========================================================================
+  // GÜVENLİK, KİOSK VE PIN KİLİT MOTORU
+  // =========================================================================
+  // 1. Sağ Tık (Context Menu) ve İnceleme Tuşlarını Engelle (Kurcalamayı önler)
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('keydown', e => {
+    // F12, Ctrl+Shift+I, Ctrl+Shift+J, Ctrl+U, Ctrl+S, Ctrl+P engeli
+    if (e.key === 'F12' || 
+       (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) || 
+       (e.ctrlKey && (e.key === 'u' || e.key === 's' || e.key === 'p'))) {
+      e.preventDefault();
+      return false;
+    }
+
+    // Gizli Kısayol: Ctrl + Alt + K veya Alt + L -> Kilit Modalı Aç
+    if ((e.ctrlKey && e.altKey && (e.key === 'k' || e.key === 'K')) || (e.altKey && (e.key === 'l' || e.key === 'L'))) {
+      openKioskModal();
+    }
+  });
+
+  // 2. Fare İmleci Otomatik Gizleme (3 sn hareketsizlikte TV ekranında kaybolur)
+  let cursorHideTimer = null;
+  document.addEventListener('mousemove', () => {
+    document.body.classList.remove('hide-cursor');
+    clearTimeout(cursorHideTimer);
+    cursorHideTimer = setTimeout(() => {
+      document.body.classList.add('hide-cursor');
+    }, 3000);
+  });
+
+  // 3. Gizli Tıklama Tetikleyicisi (Sol üst logo/başlığa 5 hızlı tıklama kilit modalını açar)
+  let secretClickCount = 0;
+  let secretClickTimer = null;
+  document.addEventListener('click', (e) => {
+    // Ekranın sol üst %18'lik alanına tıklanırsa
+    if (e.clientX < window.innerWidth * 0.18 && e.clientY < window.innerHeight * 0.15) {
+      secretClickCount++;
+      clearTimeout(secretClickTimer);
+      secretClickTimer = setTimeout(() => { secretClickCount = 0; }, 2000);
+      if (secretClickCount >= 5) {
+        secretClickCount = 0;
+        openKioskModal();
+      }
+    }
+  });
+
+  // 4. PIN ve Menü İşlemleri
+  function getKioskPin() {
+    return localStorage.getItem('kdys_kiosk_pin') || '1453';
+  }
+
+  function openKioskModal() {
+    const modal = document.getElementById('kioskLockModal');
+    if (!modal) return;
+    document.getElementById('kioskPinStage').style.display = 'block';
+    document.getElementById('kioskMenuStage').style.display = 'none';
+    document.getElementById('kioskPinInput').value = '';
+    document.getElementById('kioskPinError').textContent = '';
+    modal.classList.add('active');
+  }
+
+  function closeKioskModal() {
+    const modal = document.getElementById('kioskLockModal');
+    if (modal) modal.classList.remove('active');
+  }
+
+  function pressKioskKey(n) {
+    const inp = document.getElementById('kioskPinInput');
+    if (inp && inp.value.length < 6) {
+      inp.value += n;
+      document.getElementById('kioskPinError').textContent = '';
+      if (inp.value.length === getKioskPin().length) {
+        setTimeout(submitKioskPin, 150);
+      }
+    }
+  }
+
+  function clearKioskPin() {
+    const inp = document.getElementById('kioskPinInput');
+    if (inp) {
+      inp.value = '';
+      document.getElementById('kioskPinError').textContent = '';
+    }
+  }
+
+  function submitKioskPin() {
+    const inp = document.getElementById('kioskPinInput');
+    const err = document.getElementById('kioskPinError');
+    const entered = inp ? inp.value.trim() : '';
+
+    if (entered === getKioskPin()) {
+      document.getElementById('kioskPinStage').style.display = 'none';
+      document.getElementById('kioskMenuStage').style.display = 'block';
+      const codeLabel = document.getElementById('kioskDeviceCodeLabel');
+      if (codeLabel) codeLabel.textContent = `Cihaz Kodu: ${deviceCode || 'Eşleşmedi'} | MAC: ${kioskMac}`;
+    } else {
+      if (err) err.textContent = '❌ Hatalı PIN kodu!';
+      if (inp) inp.value = '';
+    }
+  }
+
+  function toggleKioskFullscreen() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+    closeKioskModal();
+  }
+
+  function openAdminPanelFromKiosk() {
+    window.open('../admin/index.html', '_blank');
+  }
+
+  function changeKioskPinPrompt() {
+    const current = prompt("Mevcut PIN kodunu giriniz:");
+    if (current !== getKioskPin()) return alert("Mevcut PIN hatalı!");
+    const newPin = prompt("Yeni 4 haneli PIN kodunu giriniz:");
+    if (!newPin || newPin.trim().length < 4) return alert("Geçersiz PIN! En az 4 haneli olmalıdır.");
+    localStorage.setItem('kdys_kiosk_pin', newPin.trim());
+    alert("PIN kodu başarıyla değiştirildi! Yeni PIN: " + newPin.trim());
+  }
+
+  function switchEmergencyDevicePrompt() {
+    const code = prompt(
+      "🆘 ACİL DURUM SABİT EKRAN MODU\n\nDoğrudan bağlanmak istediğiniz Cihaz Kodunu girin:\n• Yemekhane Ana Ekranı: KDYS-DINE-01\n• Konferans Masa 1: KDYS-CONF-DESK-01\n• Kürsü Ekranı: KDYS-CONF-LECTERN\n\n(MAC Eşleştirme moduna dönmek için boş bırakıp Tamam'a basın)",
+      deviceCode || "KDYS-DINE-01"
+    );
+    if (code === null) return;
+    if (code.trim() === '') {
+      localStorage.removeItem('kdys_force_device_mode');
+      localStorage.removeItem('kdys_device_code');
+      window.location.href = window.location.pathname + '?mac=' + encodeURIComponent(kioskMac);
+    } else {
+      const cleanCode = code.trim().toUpperCase();
+      localStorage.setItem('kdys_force_device_mode', 'true');
+      localStorage.setItem('kdys_device_code', cleanCode);
+      window.location.href = window.location.pathname + '?device=' + encodeURIComponent(cleanCode) + '&mac=' + encodeURIComponent(kioskMac);
+    }
+  }
+
+  function resetKioskDeviceCode() {
+    if (confirm("Bu ekranın sunucu eşleşmesini sıfırlayıp MAC Eşleştirme ekranına dönmek istediğinize emin misiniz?")) {
+      localStorage.removeItem('kdys_device_code');
+      localStorage.removeItem('kdys_screen_type');
+      localStorage.removeItem('kdys_force_device_mode');
+      window.location.href = window.location.pathname + '?mac=' + encodeURIComponent(kioskMac);
+    }
+  }
+
+  // Ekran İçeriğini Getir
+  async function loadScreenContent() {
+    if (!deviceCode) {
+      performHandshake();
+      return;
+    }
+
+    try {
+      const sType = (window.kioskScreenType || '').toLowerCase();
+      if (deviceCode.includes('DINE') || sType === 'dininghall') {
+        await renderDiningScreen();
+      } else if (deviceCode.includes('LECTERN') || sType === 'lectern' || sType === 'conferencelectern') {
+        await renderLecternScreen();
+      } else if (deviceCode.includes('DESK') || deviceCode.includes('CONF') || sType === 'conferencedesk') {
+        await renderDeskScreen();
+      } else {
+        await renderMediaPlaylistScreen();
+      }
+    } catch (err) {
+      console.warn("Ekran yükleme hatası:", err);
+    }
+  }
+
+  // ============================================================================
+  // YEMEKHANE EKRANI RENDER MOTORU (Alerjen, Logo, Yan Bölüm Video/Afiş Destekli)
+  // ============================================================================
+  let lastRenderedDiningDataJson = '';
+  async function renderDiningScreen() {
+    let data = null;
+    try {
+      const res = await fetch(`${apiBase}/api/dining/screen-data?deviceCode=${deviceCode}`);
+      if (res.ok) {
+        data = await res.json();
+        localStorage.setItem(`kdys_cache_${deviceCode}`, JSON.stringify(data));
+        document.getElementById('offlineBadge').style.display = 'none';
+      }
+    } catch (err) {}
+
+    if (!data) {
+      const cached = localStorage.getItem(`kdys_cache_${deviceCode}`);
+      if (cached) {
+        try { data = JSON.parse(cached); } catch(e){}
+      }
+    }
+
+    if (!data) {
+      data = getDefaultDiningDemoData();
+      document.getElementById('offlineBadge').style.display = 'block';
+    }
+
+    const currentJson = JSON.stringify(data);
+    if (currentJson === lastRenderedDiningDataJson) {
+      return; // Veri değişmediyse DOM'u ve slayt döngüsünü sıfırlama
+    }
+    lastRenderedDiningDataJson = currentJson;
+
+    window.diningConfig = data.config || {};
+    renderDiningHtml(data);
+  }
+
+  // Türkçe Yemek İsimleri Otomatik Karakter ve İmla Düzeltici (Örn: "SIMIT" -> "Simit")
+  const TR_FOOD_WORD_FIX_MAP = {
+    'simit': 'Simit', 'sımit': 'Simit', 'sımıt': 'Simit',
+    'peynir': 'Peynir', 'peynır': 'Peynir', 'peyniri': 'Peyniri', 'peynırı': 'Peyniri', 'peynirli': 'Peynirli', 'peynırlı': 'Peynirli',
+    'kasar': 'Kaşar', 'kaşar': 'Kaşar',
+    'ucgen': 'Üçgen', 'ücgen': 'Üçgen', 'uçgen': 'Üçgen', 'üçgen': 'Üçgen',
+    'beyaz': 'Beyaz', 'krem': 'Krem', 'tulum': 'Tulum', 'lor': 'Lor', 'orgu': 'Örgü', 'örgü': 'Örgü', 'dil': 'Dil', 'ezine': 'Ezine', 'ezıne': 'Ezine',
+    'zeytin': 'Zeytin', 'zeytın': 'Zeytin', 'zeytini': 'Zeytini', 'zeytını': 'Zeytini',
+    'siyah': 'Siyah', 'sıyah': 'Siyah', 'yesil': 'Yeşil', 'yeşıl': 'Yeşil', 'yeşil': 'Yeşil',
+    'domates': 'Domates', 'salatalik': 'Salatalık', 'salatalık': 'Salatalık', 'maydanoz': 'Maydanoz', 'biber': 'Biber', 'bıber': 'Biber',
+    'tereyag': 'Tereyağ', 'tereyağ': 'Tereyağ', 'tereyagi': 'Tereyağı', 'tereyağı': 'Tereyağı',
+    'bal': 'Bal', 'suzme': 'Süzme', 'süzme': 'Süzme', 'recel': 'Reçel', 'reçel': 'Reçel', 'receli': 'Reçeli', 'reçeli': 'Reçeli', 'reçelı': 'Reçeli',
+    'yumurta': 'Yumurta', 'haslama': 'Haşlama', 'haşlama': 'Haşlama', 'sahanda': 'Sahanda', 'omlet': 'Omlet', 'menemen': 'Menemen',
+    'findik': 'Fındık', 'fındık': 'Fındık', 'fistik': 'Fıstık', 'fıstık': 'Fıstık', 'ezme': 'Ezme', 'ezmesi': 'Ezmesi', 'ezmesı': 'Ezmesi',
+    'tahin': 'Tahin', 'tahın': 'Tahin', 'pekmez': 'Pekmez', 'helva': 'Helva', 'helvasi': 'Helvası', 'helvası': 'Helvası',
+    'ekmek': 'Ekmek', 'ekmegi': 'Ekmeği', 'ekmeği': 'Ekmeği', 'pogaca': 'Poğaça', 'poğaça': 'Poğaça', 'acma': 'Açma', 'açma': 'Açma', 'borek': 'Börek', 'börek': 'Börek', 'boregi': 'Böreği', 'böreği': 'Böreği', 'kalem': 'Kalem', 'su': 'Su', 'sigara': 'Sigara', 'sıgara': 'Sigara', 'kol': 'Kol', 'tepsi': 'Tepsi', 'tepsı': 'Tepsi',
+    'corba': 'Çorba', 'çorba': 'Çorba', 'corbasi': 'Çorbası', 'çorbası': 'Çorbası', 'çorbasi': 'Çorbası',
+    'mercimek': 'Mercimek', 'mercımek': 'Mercimek', 'ezogelin': 'Ezogelin', 'ezogelın': 'Ezogelin', 'tarhana': 'Tarhana', 'yayla': 'Yayla', 'sehriye': 'Şehriye', 'şehriye': 'Şehriye', 'şehrıye': 'Şehriye', 'dugun': 'Düğün', 'düğün': 'Düğün', 'domatesli': 'Domatesli', 'tavuk': 'Tavuk', 'suyu': 'Suyu', 'kremali': 'Kremalı', 'kremalı': 'Kremalı', 'mantar': 'Mantar', 'mantarli': 'Mantarlı', 'mantarlı': 'Mantarlı', 'brokoli': 'Brokoli', 'brokolı': 'Brokoli', 'iskembe': 'İşkembe', 'işkembe': 'İşkembe',
+    'kofte': 'Köfte', 'köfte': 'Köfte', 'koftesi': 'Köftesi', 'köftesi': 'Köftesi', 'rosto': 'Rosto', 'izgara': 'Izgara', 'ızgara': 'Izgara', 'izmir': 'İzmir', 'ızmır': 'İzmir', 'inegol': 'İnegöl', 'ınegöl': 'İnegöl', 'akcaabat': 'Akçaabat', 'akçaabat': 'Akçaabat', 'kadinbudu': 'Kadınbudu', 'kadınbudu': 'Kadınbudu', 'dalyan': 'Dalyan', 'hasanpasa': 'Hasanpaşa', 'hasanpaşa': 'Hasanpaşa', 'fellah': 'Fellah',
+    'salcali': 'Salçalı', 'salçalı': 'Salçalı', 'soslu': 'Soslu', 'terbiyeli': 'Terbiyeli', 'terbıyeli': 'Terbiyeli', 'eksi': 'Ekşi', 'ekşi': 'Ekşi', 'eksili': 'Ekşili', 'ekşili': 'Ekşili', 'acili': 'Acılı', 'acılı': 'Acılı',
+    'pirinc': 'Pirinç', 'pırınç': 'Pirinç', 'pirinç': 'Pirinç', 'bulgur': 'Bulgur', 'pilav': 'Pilav', 'pılav': 'Pilav', 'pilavi': 'Pilavı', 'pılavı': 'Pilavı', 'pilavı': 'Pilavı', 'sehriyeli': 'Şehriyeli', 'şehriyeli': 'Şehriyeli', 'nohutlu': 'Nohutlu', 'ic': 'İç', 'iç': 'İç', 'meyhane': 'Meyhane', 'özbek': 'Özbek', 'ozbek': 'Özbek',
+    'makarna': 'Makarna', 'spagetti': 'Spagetti', 'spagettı': 'Spagetti', 'eriste': 'Erişte', 'erişte': 'Erişte', 'manti': 'Mantı', 'mantı': 'Mantı', 'lazanya': 'Lazanya', 'fırın': 'Fırın', 'firin': 'Fırın', 'firinda': 'Fırında', 'fırında': 'Fırında',
+    'citir': 'Çıtır', 'çıtır': 'Çıtır', 'sinitzel': 'Şinitzel', 'şinitzel': 'Şinitzel', 'sote': 'Sote', 'baget': 'Baget', 'but': 'But', 'kanat': 'Kanat', 'pirzola': 'Pirzola', 'pırzola': 'Pirzola', 'kulbasti': 'Külbastı', 'külbastı': 'Külbastı', 'tandir': 'Tandır', 'tandır': 'Tandır', 'kavurma': 'Kavurma', 'tas': 'Tas', 'orman': 'Orman', 'ciftlik': 'Çiftlik', 'çiftlik': 'Çiftlik', 'bostan': 'Bostan', 'macar': 'Macar', 'gulas': 'Gulaş', 'gulaş': 'Gulaş', 'kori': 'Köri', 'köri': 'Köri', 'korili': 'Körili', 'körili': 'Körili',
+    'kebap': 'Kebap', 'kebabi': 'Kebabı', 'kebabı': 'Kebabı', 'adana': 'Adana', 'urfa': 'Urfa', 'beyti': 'Beyti', 'beytı': 'Beyti', 'iskender': 'İskender', 'ıskender': 'İskender', 'alinazik': 'Alinazik', 'hunkar': 'Hünkar', 'hünkar': 'Hünkar', 'begendi': 'Beğendi', 'beğendi': 'Beğendi', 'cokertme': 'Çökertme', 'çökertme': 'Çökertme', 'islim': 'İslim', 'ıslım': 'İslim', 'kagit': 'Kağıt', 'kağıt': 'Kağıt',
+    'et': 'Et', 'etli': 'Etli', 'etlı': 'Etli', 'kiymali': 'Kıymalı', 'kıymalı': 'Kıymalı', 'kusbasi': 'Kuşbaşı', 'kuşbaşı': 'Kuşbaşı', 'doner': 'Döner', 'döner': 'Döner', 'ciğer': 'Ciğer', 'ciger': 'Ciğer', 'balik': 'Balık', 'balık': 'Balık', 'somon': 'Somon', 'cupra': 'Çupra', 'çupra': 'Çupra', 'levrek': 'Levrek', 'hamsi': 'Hamsi', 'hamsı': 'Hamsi', 'mezgit': 'Mezgit', 'palamut': 'Palamut', 'alabalik': 'Alabalık', 'alabalık': 'Alabalık',
+    'kuru': 'Kuru', 'fasulye': 'Fasulye', 'nohut': 'Nohut', 'barbunya': 'Barbunya', 'pilaki': 'Pilaki', 'pılakı': 'Pilaki', 'mercimekli': 'Mercimekli', 'taze': 'Taze', 'bezelye': 'Bezelye', 'bamya': 'Bamya', 'bakla': 'Bakla', 'enginar': 'Enginar', 'engınar': 'Enginar', 'kereviz': 'Kereviz', 'kerevız': 'Kereviz', 'pirasa': 'Pırasa', 'pırasa': 'Pırasa', 'karnabahar': 'Karnabahar', 'lahana': 'Lahana', 'kapuska': 'Kapuska', 'semizotu': 'Semizotu', 'semızotu': 'Semizotu',
+    'ispanak': 'Ispanak', 'ıspanak': 'Ispanak', 'ispanakli': 'Ispanaklı', 'ıspanaklı': 'Ispanaklı', 'yumurtali': 'Yumurtalı', 'yumurtalı': 'Yumurtalı',
+    'patlican': 'Patlıcan', 'patlıcan': 'Patlıcan', 'musakka': 'Musakka', 'mengen': 'Mengen', 'karniyarik': 'Karnıyarık', 'karnıyarık': 'Karnıyarık', 'imambayildi': 'İmambayıldı', 'ımambayıldı': 'İmambayıldı', 'oturtma': 'Oturtma', 'gondol': 'Gondol', 'kabak': 'Kabak', 'mucver': 'Mücver', 'mücver': 'Mücver', 'dolma': 'Dolma', 'dolmasi': 'Dolması', 'dolması': 'Dolması', 'sarma': 'Sarma', 'sarmasi': 'Sarması', 'sarması': 'Sarması', 'yaprak': 'Yaprak', 'zeytinyagli': 'Zeytinyağlı', 'zeytınyağlı': 'Zeytinyağlı', 'zeytinyağli': 'Zeytinyağlı', 'guvec': 'Güveç', 'güveç': 'Güveç', 'turlu': 'Türlü', 'türlü': 'Türlü',
+    'patates': 'Patates', 'pure': 'Püre', 'püre': 'Püre', 'puresi': 'Püresi', 'püresi': 'Püresi', 'kizartma': 'Kızartma', 'kızartma': 'Kızartma', 'kizartmasi': 'Kızartması', 'kızartması': 'Kızartması', 'elma': 'Elma', 'dilim': 'Dilim', 'dılım': 'Dilim', 'kroket': 'Kroket', 'graten': 'Graten',
+    'salata': 'Salata', 'salatasi': 'Salatası', 'salatası': 'Salatası', 'kis': 'Kış', 'kış': 'Kış', 'yaz': 'Yaz', 'mevsim': 'Mevsim', 'mevsım': 'Mevsim', 'coban': 'Çoban', 'çoban': 'Çoban', 'akdeniz': 'Akdeniz', 'akdenız': 'Akdeniz', 'yesillik': 'Yeşillik', 'yeşillik': 'Yeşillik', 'marul': 'Marul', 'gobek': 'Göbek', 'göbek': 'Göbek', 'roka': 'Roka', 'rokali': 'Rokalı', 'rokalı': 'Rokalı', 'gavurdagi': 'Gavurdağı', 'gavurdağı': 'Gavurdağı', 'sezar': 'Sezar', 'piyaz': 'Piyaz', 'pıyaz': 'Piyaz', 'kisir': 'Kısır', 'kısır': 'Kısır', 'humus': 'Humus', 'haydari': 'Haydari', 'haydarı': 'Haydari', 'amerikan': 'Amerikan', 'amerıkan': 'Amerikan',
+    'yogurt': 'Yoğurt', 'yoğurt': 'Yoğurt', 'yogurtlu': 'Yoğurtlu', 'yoğurtlu': 'Yoğurtlu', 'cacik': 'Cacık', 'cacık': 'Cacık', 'ayran': 'Ayran', 'tursu': 'Turşu', 'turşu': 'Turşu', 'tursusu': 'Turşusu', 'turşusu': 'Turşusu', 'karisik': 'Karışık', 'karışık': 'Karışık', 'gelin': 'Gelin', 'gelın': 'Gelin', 'kornison': 'Kornişon', 'kornişon': 'Kornişon', 'pancar': 'Pancar', 'sogus': 'Söğüş', 'söğüş': 'Söğüş',
+    'tatli': 'Tatlı', 'tatlı': 'Tatlı', 'tatlisi': 'Tatlısı', 'tatlısı': 'Tatlısı', 'sutlac': 'Sütlaç', 'sütlaç': 'Sütlaç', 'kazandibi': 'Kazandibi', 'kazandıbı': 'Kazandibi', 'keskul': 'Keşkül', 'keşkül': 'Keşkül', 'muhallebi': 'Muhallebi', 'muhallebı': 'Muhallebi', 'supangle': 'Supangle', 'profiterol': 'Profiterol', 'profıterol': 'Profiterol', 'tiramisu': 'Tiramisu', 'tıramısu': 'Tiramisu', 'trilece': 'Trileçe', 'trileçe': 'Trileçe', 'trıleçe': 'Trileçe', 'gullac': 'Güllaç', 'güllaç': 'Güllaç', 'asure': 'Aşure', 'aşure': 'Aşure', 'irmik': 'İrmik', 'ırmık': 'İrmik', 'un': 'Un', 'revani': 'Revani', 'revanı': 'Revani', 'sekerpare': 'Şekerpare', 'şekerpare': 'Şekerpare', 'kalburabasti': 'Kalburabastı', 'kalburabastı': 'Kalburabastı', 'kemalpasa': 'Kemalpaşa', 'kemalpaşa': 'Kemalpaşa', 'tulumba': 'Tulumba', 'baklava': 'Baklava', 'kadayif': 'Kadayıf', 'kadayıf': 'Kadayıf', 'kunefe': 'Künefe', 'künefe': 'Künefe', 'sobiyet': 'Şöbiyet', 'şöbiyet': 'Şöbiyet', 'lokma': 'Lokma', 'ayva': 'Ayva', 'incir': 'İncir', 'ıncır': 'İncir', 'zerde': 'Zerde', 'puding': 'Puding', 'pudıng': 'Puding', 'ekler': 'Ekler', 'pasta': 'Pasta', 'islak': 'Islak', 'ıslak': 'Islak', 'kek': 'Kek', 'kurabiye': 'Kurabiye', 'kurabıye': 'Kurabiye',
+    'meyve': 'Meyve', 'portakal': 'Portakal', 'mandalina': 'Mandalina', 'mandalına': 'Mandalina', 'muz': 'Muz', 'armut': 'Armut', 'uzum': 'Üzüm', 'üzüm': 'Üzüm', 'cilek': 'Çilek', 'çilek': 'Çilek', 'kiraz': 'Kiraz', 'kıraz': 'Kiraz', 'visne': 'Vişne', 'vişne': 'Vişne', 'seftali': 'Şeftali', 'şeftali': 'Şeftali', 'kayisi': 'Kayısı', 'kayısı': 'Kayısı', 'erik': 'Erik', 'erık': 'Erik', 'karpuz': 'Karpuz', 'kavun': 'Kavun', 'nar': 'Nar', 'kivi': 'Kivi', 'kıvı': 'Kivi', 'ananas': 'Ananas',
+    'komposto': 'Komposto', 'kompostosu': 'Kompostosu', 'hosaf': 'Hoşaf', 'hoşaf': 'Hoşaf', 'hosafi': 'Hoşafı', 'hoşafı': 'Hoşafı', 'serbet': 'Şerbet', 'şerbet': 'Şerbet', 'salgam': 'Şalgam', 'şalgam': 'Şalgam', 'limonata': 'Limonata', 'lımonata': 'Limonata', 'cay': 'Çay', 'çay': 'Çay', 'kahve': 'Kahve', 'sut': 'Süt', 'süt': 'Süt'
+  };
+
+  function normalizeTurkishDishName(rawStr) {
+    if (!rawStr || typeof rawStr !== 'string') return '';
+    let s = rawStr.replace(/\s*&\s*/g, ' & ').replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+
+    return s.split(' ').map(token => {
+      if (token === '&' || /^\d+\/\d+$/.test(token)) return token;
+      const match = token.match(/^([^a-zA-ZçğıöşüÇĞİÖŞÜ]*)([a-zA-ZçğıöşüÇĞİÖŞÜ]+)([^a-zA-ZçğıöşüÇĞİÖŞÜ]*)$/);
+      if (!match) return token;
+      const [, prefix, word, suffix] = match;
+      const asciiLower = word.replace(/İ/g, 'i').replace(/I/g, 'i').toLowerCase();
+      const trLower = word.toLocaleLowerCase('tr-TR');
+
+      if (TR_FOOD_WORD_FIX_MAP[trLower]) {
+        return prefix + TR_FOOD_WORD_FIX_MAP[trLower] + suffix;
+      }
+      if (TR_FOOD_WORD_FIX_MAP[asciiLower]) {
+        return prefix + TR_FOOD_WORD_FIX_MAP[asciiLower] + suffix;
+      }
+      const firstChar = word.charAt(0).toLocaleUpperCase('tr-TR');
+      const restChars = word.slice(1).toLocaleLowerCase('tr-TR');
+      return prefix + firstChar + restChars + suffix;
+    }).join(' ');
+  }
+
+  // Haftalık Tablo HTML Üretici (Hem Tam Ekran Slayt Modu hem Bölünmüş Haftalık Mod için ortak)
+  function buildWeeklyTableHtml(weeks, cfg) {
+    const now = new Date();
+    const todayStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+    // Pzt=0 .. Paz=6 indeks yedeği (Eğer tarih başka haftaya aitse bile bugünün gününü vurgular)
+    const todayWeekdayIdx = (now.getDay() + 6) % 7;
+    const hasExactDateMatch = weeks.some(w => w.date === todayStr);
+
+    const isDayToday = (w, idx) => {
+      if (hasExactDateMatch) return w.date === todayStr;
+      return idx === todayWeekdayIdx;
+    };
+
+    const headerCols = weeks.map((w, idx) => {
+      const isToday = isDayToday(w, idx);
+      return `<div class="wt-header-day${isToday ? ' today' : ''}">
+        ${isToday ? '<span class="wt-today-pill">★ BUGÜN</span>' : ''}
+        <span>${w.menuDate || w.dayName || ''}</span>
+      </div>`;
+    }).join('');
+
+    const tableFontSize = parseInt(cfg.weeklyTableFontSize, 10) || 15;
+
+    const makeRow = (mealKey, mealIcon, labelText, rowClass) => {
+      const dayCols = weeks.map((w, idx) => {
+        const isToday = isDayToday(w, idx);
+        const raw = w[mealKey] || '';
+        const items = raw.split(/(?:,|\n|(?<!\d)\s*\/\s*|\s*\/\s*(?!\d))/).map(s => s.trim()).filter(Boolean);
+        return `<div class="wt-day-col${isToday ? ' today' : ''}">
+          ${items.map(it => {
+            const cleanName = normalizeTurkishDishName(it);
+            return `<div class="wt-item-name" style="font-size:${tableFontSize}px;">${cleanName}</div>`;
+          }).join('')}
+        </div>`;
+      }).join('');
+
+      return `<div class="wt-meal-row ${rowClass}">
+        <div class="wt-meal-label-col">
+          <span style="font-size:15px; line-height:1;">${mealIcon}</span>
+          <span class="wt-section-label">${labelText}</span>
+        </div>
+        <div class="wt-days-row">${dayCols}</div>
+      </div>`;
+    };
+
+    return `<div class="main-zone-weekly-table">
+      <div class="wt-header-row">
+        <div class="wt-header-spacer">📅</div>
+        ${headerCols}
+      </div>
+      ${makeRow('breakfast', '🍳', 'KAHVALTI', 'wt-row-breakfast')}
+      ${makeRow('lunch', '🍲', 'ÖĞLE', 'wt-row-lunch')}
+      ${makeRow('dinner', '🌙', 'AKŞAM', 'wt-row-dinner')}
+    </div>`;
+  }
+
+  // Yemekhane Ekranı Tarihli Slayt Kontrolü (Ramazan vb. 30+ Günlük Planlama)
+  function getPlayerTodayIso() {
+    const n = new Date();
+    return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
+  }
+
+  function isPlayerSlideVisibleToday(m) {
+    if (!m || m.isActive === false) return false;
+    const todayIso = getPlayerTodayIso();
+    const mode = m.scheduleMode || (m.startDate ? 'single_date' : 'always');
+    if (mode === 'always') return true;
+    if (mode === 'single_date') return !!m.startDate && m.startDate === todayIso;
+    if (mode === 'date_range') {
+      const sOk = !m.startDate || todayIso >= m.startDate;
+      const eOk = !m.endDate || todayIso <= m.endDate;
+      return sOk && eOk;
+    }
+    return true;
+  }
+
+  function buildEmbedIframeHtml(rawHtml) {
+    const trimmed = (rawHtml || '').trim();
+    if (!trimmed) return '';
+    const igMatch = trimmed.match(/data-instgrm-permalink="([^"]+)"/);
+    if (igMatch) {
+      const codeMatch = igMatch[1].match(/\/(reel|p)\/([A-Za-z0-9_-]+)/);
+      if (codeMatch) {
+        return `<iframe src="https://www.instagram.com/${codeMatch[1]}/${codeMatch[2]}/embed/" width="100%" height="100%" frameborder="0" scrolling="no" allowtransparency="true" allow="autoplay; encrypted-media; fullscreen" style="display:block; background:#fff; min-height:0; height:100%;"></iframe>`;
+      }
+    }
+    const iframeSrcMatch = trimmed.match(/<iframe[^>]+src="([^"]+)"/i);
+    if (iframeSrcMatch) {
+      return `<iframe src="${iframeSrcMatch[1]}" width="100%" height="100%" frameborder="0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen style="display:block; background:#000; min-height:0; height:100%;"></iframe>`;
+    }
+    return `<iframe srcdoc="${trimmed.replace(/"/g, '&quot;').replace(/'/g, '&#39;')}" sandbox="allow-scripts allow-same-origin allow-popups" width="100%" height="100%" frameborder="0" style="display:block; background:#fff; min-height:0; height:100%;"></iframe>`;
+  }
+
+  function buildUnifiedSlideEntry(m, slideId, isFirst, defaultInterval) {
+    const slideDur = parseInt(m.durationSeconds, 10) || parseInt(defaultInterval, 10) || 15;
+    if (m.type === 'livestream') {
+      const ch = (m.streamId || 'canli-1').trim();
+      return {
+        id: slideId,
+        html: `
+          <div class="side-card ${isFirst ? 'active' : ''}" id="${slideId}" data-duration="${slideDur}" data-livestream="${ch}" style="padding:0; overflow:hidden; background:#000; position:relative;">
+            <img class="kdys-live-img" data-stream-id="${ch}" alt="${m.title || 'Canlı Yayın'}" style="width:100%; height:100%; object-fit:contain; background:#000;" />
+            <div style="position:absolute; top:14px; left:16px; background:rgba(192,57,43,0.92); color:#fff; font-size:12px; font-weight:800; padding:4px 10px; border-radius:6px; letter-spacing:0.6px;">● CANLI • ${m.title || ch}</div>
+          </div>
+        `
+      };
+    }
+    if (m.type === 'embed' && m.html) {
+      return {
+        id: slideId,
+        html: `
+          <div class="side-card ${isFirst ? 'active' : ''}" id="${slideId}" data-duration="${slideDur}" style="padding:0; overflow:hidden; background:#000;">
+            ${buildEmbedIframeHtml(m.html)}
+          </div>
+        `
+      };
+    }
+    if (!m.url) return null;
+    const safeUrl = m.url.startsWith('data:') ? m.url : m.url.replace(/#/g, '%23');
+    const isVideo = m.type === 'video' || (m.url && (m.url.includes('.mp4') || m.url.includes('.webm')));
+    return {
+      id: slideId,
+      html: `
+        <div class="side-card ${isFirst ? 'active' : ''}" id="${slideId}" data-duration="${slideDur}" style="padding:0; overflow:hidden; background:#000;">
+          ${isVideo
+            ? `<video src="${safeUrl}" autoplay muted playsinline style="width:100%; height:100%; object-fit:contain; background:#000;"></video>`
+            : `<img src="${safeUrl}" alt="${m.title || 'Afiş'}" style="width:100%; height:100%; object-fit:contain; background:#000;" onerror="this.style.opacity='0.2'" />`}
+        </div>
+      `
+    };
+  }
+
+  let lastRenderedDiningDayIso = getPlayerTodayIso();
+
+  function renderDiningHtml(data) {
+    lastRenderedDiningDayIso = getPlayerTodayIso();
+    const contentDiv = document.getElementById('screenContent');
+    const cfg = data.config || {};
+    window.diningConfig = cfg;
+
+    const activeMeal = data.activeMeal || (data.primaryMenu ? {
+      dateFormatted: "Bugün",
+      mealLabel: "ÖĞLE YEMEĞİ",
+      mealIcon: "🍲",
+      timeSlot: "10:00 - 15:00",
+      items: [
+        data.primaryMenu.soup,
+        data.primaryMenu.mainDish,
+        data.primaryMenu.sideDish,
+        data.primaryMenu.dessertOrFruit,
+        data.primaryMenu.extraItem
+      ].filter(Boolean)
+    } : {
+      dateFormatted: "Bugün",
+      mealLabel: "ÖĞLE YEMEĞİ",
+      mealIcon: "🍲",
+      timeSlot: "10:00 - 15:00",
+      items: []
+    });
+
+    const nextMeals = data.nextMeals || [];
+
+    // Özel Medyalar (Afiş & Video)
+    let customMediaList = [];
+    if (cfg.sideZoneCustomMediaJson) {
+      try {
+        customMediaList = typeof cfg.sideZoneCustomMediaJson === 'string' 
+          ? JSON.parse(cfg.sideZoneCustomMediaJson) 
+          : cfg.sideZoneCustomMediaJson;
+      } catch(e) {}
+    }
+
+    // Çoklu Dış Kaynak Embedleri
+    let externalEmbedList = [];
+    if (cfg.externalEmbedsJson) {
+      try {
+        externalEmbedList = typeof cfg.externalEmbedsJson === 'string'
+          ? JSON.parse(cfg.externalEmbedsJson)
+          : cfg.externalEmbedsJson;
+      } catch(e) {}
+    }
+    if (externalEmbedList.length === 0 && cfg.showExternalEmbed === true && cfg.externalEmbedHtml && cfg.externalEmbedHtml.trim().length > 0) {
+      externalEmbedList.push({
+        id: 'embed_legacy',
+        title: cfg.externalEmbedSlideTitle || 'Duyuru & Haber',
+        html: cfg.externalEmbedHtml,
+        isActive: true
+      });
+    }
+
+    // Logo
+    const fullLogoUrl = cfg.logoUrl ? 
+      (cfg.logoUrl.startsWith('http') || cfg.logoUrl.startsWith('data:') ? cfg.logoUrl : `${apiBase}${cfg.logoUrl}`) : 
+      '';
+    const logoHtml = fullLogoUrl ? 
+      `<img src="${fullLogoUrl}" alt="Kurum Logosu" class="inst-logo" onerror="this.style.display='none'" />` : 
+      '';
+
+    // Kayan Ticker Duyuru Bandı
+    const showTicker = (cfg.showMarqueeTicker !== false) && !!(cfg.marqueeTickerText && cfg.marqueeTickerText.trim().length > 0);
+    const tickerHtml = showTicker ? `
+      <footer class="dining-ticker">
+        <div class="ticker-label">Duyuru</div>
+        <div class="ticker-content">${cfg.marqueeTickerText}</div>
+      </footer>
+    ` : '';
+
+    // Ana Görüntü Modu: 'fullscreen_slideshow' (Tam Ekran Slayt) | 'weekly_table' (Bölünmüş Haftalık) | 'daily' (Bölünmüş Günlük)
+    const mainZoneMode = cfg.mainZoneDisplayMode || 'fullscreen_slideshow';
+    const isWeeklyEnabled = (cfg.showWeeklySummaryInSideZone === true || (cfg.showWeeklySummaryInSideZone !== false && cfg.showWeeklySummaryInSideZone !== 'false'));
+    const isAnnounceEnabled = (cfg.showAnnouncementsInSideZone === true);
+
+    const activeSideSlides = [];
+
+    if (mainZoneMode === 'fullscreen_slideshow') {
+      // =========================================================================
+      // MOD 1: TAM EKRAN SLAYT MODU (Ekran bölünmez; Haftalık Tablo, Video, Afiş, Duyuru tam ekran döner)
+      // =========================================================================
+      if (isWeeklyEnabled) {
+        activeSideSlides.push({
+          id: 'fsSlide_weekly',
+          html: `
+            <div class="side-card ${activeSideSlides.length === 0 ? 'active' : ''}" id="fsSlide_weekly" style="padding:0; background:transparent; border:none;">
+              ${buildWeeklyTableHtml(data.weeklyMenus || [], cfg)}
+            </div>
+          `
+        });
+      }
+
+      if (isAnnounceEnabled) {
+        const annTitle = cfg.announcementSlideTitle || 'Kurumsal Duyuru';
+        const annText = (cfg.announcementSlideText && cfg.announcementSlideText.trim().length > 0)
+          ? cfg.announcementSlideText
+          : (data.announcements && data.announcements.length > 0 ? data.announcements[0].contentText : 'Afiyet olsun. Sağlıklı ve dengeli beslenmeler dileriz.');
+
+        activeSideSlides.push({
+          id: 'fsSlide_announcement',
+          html: `
+            <div class="side-card ${activeSideSlides.length === 0 ? 'active' : ''}" id="fsSlide_announcement" style="justify-content:center; align-items:center; text-align:center; padding:60px;">
+              <div style="font-size:64px; margin-bottom:20px;">📢</div>
+              <div style="font-size:36px; font-weight:900; color:#fbbf24; margin-bottom:24px; letter-spacing:1px;">${annTitle}</div>
+              <div style="max-width:1200px; font-size:28px; line-height:1.6; color:#f8fafc; font-weight:600; background:rgba(15,23,42,0.75); padding:40px 60px; border-radius:24px; border:2px solid rgba(251,191,36,0.35);">
+                ${annText}
+              </div>
+            </div>
+          `
+        });
+      }
+
+      customMediaList.forEach((m, idx) => {
+        if (isPlayerSlideVisibleToday(m)) {
+          const entry = buildUnifiedSlideEntry(m, `fsSlide_custom_${idx}`, activeSideSlides.length === 0, cfg.sideZoneSlideIntervalSeconds || 15);
+          if (entry) activeSideSlides.push(entry);
+        }
+      });
+
+      externalEmbedList.forEach((emb, eIdx) => {
+        if (isPlayerSlideVisibleToday(emb) && emb.html && emb.html.trim().length > 0) {
+          const entry = buildUnifiedSlideEntry({ ...emb, type: 'embed' }, `fsSlide_embed_${eIdx}`, activeSideSlides.length === 0, cfg.sideZoneSlideIntervalSeconds || 15);
+          if (entry) activeSideSlides.push(entry);
+        }
+      });
+
+      // Fallback: Hiçbir slayt seçilmemişse tam ekran Haftalık Tabloyu göster
+      if (activeSideSlides.length === 0) {
+        activeSideSlides.push({
+          id: 'fsSlide_fallback_weekly',
+          html: `
+            <div class="side-card active" id="fsSlide_fallback_weekly" style="padding:0; background:transparent; border:none;">
+              ${buildWeeklyTableHtml(data.weeklyMenus || [], cfg)}
+            </div>
+          `
+        });
+      }
+
+      contentDiv.innerHTML = `
+        <div class="dining-container">
+          <header class="dining-header">
+            <div class="brand">
+              ${logoHtml}
+              <div class="title-group">
+                <h1>${cfg.institutionName || 'KURUMSAL DİJİTAL YAYIN SİSTEMİ'}</h1>
+                <p>Yemekhane Bilgi Sistemi</p>
+              </div>
+            </div>
+            <div class="clock-group">
+              <div id="liveClock" class="clock-time">--:--:--</div>
+              <div id="liveDate" class="clock-date">-- -- ----</div>
+            </div>
+          </header>
+
+          <main class="dining-body" style="gap:0;">
+            <section class="main-zone" style="width:100%; flex:1;">
+              <div class="fullscreen-slideshow-deck" id="sideZoneContainer">
+                ${activeSideSlides.map(s => s.html).join('')}
+              </div>
+            </section>
+          </main>
+
+          ${tickerHtml}
+        </div>
+      `;
+
+      updateTime();
+      startSideSlideShow(activeSideSlides.map(s => s.id), cfg.sideZoneSlideIntervalSeconds || 15);
+      return;
+    }
+
+    // =========================================================================
+    // MOD 2 & MOD 3: BÖLÜNMÜŞ EKRAN MODLARI (weekly_table ve daily)
+    // =========================================================================
+    if (isWeeklyEnabled) {
+      const weeklyTitle = cfg.weeklyMenuSlideTitle || 'Haftalık Menü Takvimi';
+      activeSideSlides.push({
+        id: 'sideSlide_weekly',
+        html: `
+          <div class="side-card ${activeSideSlides.length === 0 ? 'active' : ''}" id="sideSlide_weekly">
+            <div class="side-card-header">
+              <span class="side-card-title">${weeklyTitle}</span>
+              <span style="font-size:11px; font-weight:700; color:#94a3b8;">(Pzt - Paz) 📋</span>
+            </div>
+            <div class="weekly-days-list">
+              ${data.weeklyMenus && data.weeklyMenus.length > 0 ? 
+                data.weeklyMenus.map(w => `
+                  <div class="weekly-day-card">
+                    <div class="weekly-day-head">
+                      <span class="weekly-day-title">${w.menuDate || w.dayName}</span>
+                    </div>
+                    <div class="weekly-day-meals">
+                      <div class="weekly-meal-line">
+                        <span class="weekly-meal-badge badge-k">🍳 K:</span>
+                        <span class="weekly-meal-text" title="${w.breakfast}">${w.breakfast || '--'}</span>
+                      </div>
+                      <div class="weekly-meal-line">
+                        <span class="weekly-meal-badge badge-o">🍲 Ö:</span>
+                        <span class="weekly-meal-text" title="${w.lunch}">${w.lunch || '--'}</span>
+                      </div>
+                      <div class="weekly-meal-line">
+                        <span class="weekly-meal-badge badge-a">🌙 A:</span>
+                        <span class="weekly-meal-text" title="${w.dinner}">${w.dinner || '--'}</span>
+                      </div>
+                    </div>
+                  </div>
+                `).join('') : '<p style="color:#94a3b8; font-size:13px; padding:15px; text-align:center;">Haftalık menü hazırlanıyor.</p>'}
+            </div>
+          </div>
+        `
+      });
+    }
+
+    if (isAnnounceEnabled) {
+      const annTitle = cfg.announcementSlideTitle || 'Kurumsal Duyuru';
+      const annText = (cfg.announcementSlideText && cfg.announcementSlideText.trim().length > 0)
+        ? cfg.announcementSlideText
+        : (data.announcements && data.announcements.length > 0 ? data.announcements[0].contentText : 'Afiyet olsun. Sağlıklı ve dengeli beslenmeler dileriz.');
+
+      activeSideSlides.push({
+        id: 'sideSlide_announcement',
+        html: `
+          <div class="side-card ${activeSideSlides.length === 0 ? 'active' : ''}" id="sideSlide_announcement">
+            <div class="side-card-header">
+              <span class="side-card-title">${annTitle}</span>
+              <span>📢</span>
+            </div>
+            <div style="padding:16px; background:rgba(15,23,42,0.5); border-radius:12px; font-size:14px; line-height:1.6; color:#cbd5e1; flex:1; display:flex; align-items:center;">
+              ${annText}
+            </div>
+          </div>
+        `
+      });
+    }
+
+    customMediaList.forEach((m, idx) => {
+      if (isPlayerSlideVisibleToday(m)) {
+        const entry = buildUnifiedSlideEntry(m, `sideSlide_custom_${idx}`, activeSideSlides.length === 0, cfg.sideZoneSlideIntervalSeconds || 15);
+        if (entry) activeSideSlides.push(entry);
+      }
+    });
+
+    externalEmbedList.forEach((emb, eIdx) => {
+      if (isPlayerSlideVisibleToday(emb) && emb.html && emb.html.trim().length > 0) {
+        const entry = buildUnifiedSlideEntry({ ...emb, type: 'embed' }, `sideSlide_embed_${eIdx}`, activeSideSlides.length === 0, cfg.sideZoneSlideIntervalSeconds || 15);
+        if (entry) activeSideSlides.push(entry);
+      }
+    });
+
+    if (activeSideSlides.length === 0) {
+      activeSideSlides.push({
+        id: 'sideSlide_fallback',
+        html: `
+          <div class="side-card active" id="sideSlide_fallback">
+            <div class="side-card-header">
+              <span class="side-card-title">Kurumsal Duyuru</span>
+              <span>📢</span>
+            </div>
+            <div style="padding:24px 16px; text-align:center; display:flex; flex-direction:column; justify-content:center; align-items:center; flex:1; gap:14px; color:#cbd5e1;">
+              <div style="font-size:42px;">🍲</div>
+              <div style="font-size:16px; font-weight:800; color:#38bdf8;">${cfg.institutionName || 'YEMEKHANE BİLGİ SİSTEMİ'}</div>
+              <div style="font-size:13px; line-height:1.6; color:#94a3b8;">Afiyet olsun. Sağlıklı ve dengeli beslenmeler dileriz.</div>
+            </div>
+          </div>
+        `
+      });
+    }
+
+    contentDiv.innerHTML = `
+      <div class="dining-container">
+        <header class="dining-header">
+          <div class="brand">
+            ${logoHtml}
+            <div class="title-group">
+              <h1>${cfg.institutionName || 'KURUMSAL DİJİTAL YAYIN SİSTEMİ'}</h1>
+              <p>Yemekhane Bilgi Sistemi</p>
+            </div>
+          </div>
+          <div class="clock-group">
+            <div id="liveClock" class="clock-time">--:--:--</div>
+            <div id="liveDate" class="clock-date">-- -- ----</div>
+          </div>
+        </header>
+
+        <main class="dining-body">
+          <section class="main-zone">
+            ${mainZoneMode === 'weekly_table' 
+              ? buildWeeklyTableHtml(data.weeklyMenus || [], cfg)
+              : `<div class="meals-3col-layout">
+                  <!-- Sol: Şuan Aktif Olan Ana Öğün (Sadeleştirilmiş: Kalori/Alerjen/Resim Yok) -->
+                  <div class="active-meal-card">
+                    <div class="badge-row">
+                      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <span class="badge badge-primary">
+                          ${activeMeal.mealIcon || '🍲'} ${activeMeal.mealLabel || 'ÖĞLE YEMEĞİ'}
+                        </span>
+                        <span class="badge-timeslot-pill">🕒 ${activeMeal.timeSlot || ''}</span>
+                        <span class="badge-date-pill">${activeMeal.dateFormatted || 'Bugün'}</span>
+                      </div>
+                    </div>
+
+                    <div class="dishes-list">
+                      ${(activeMeal.items || []).filter(dish => dish && dish.isActive !== false).map(dish => renderDishCardHtml(dish)).join('')}
+                    </div>
+                  </div>
+
+                  <!-- Sağ: Sıradaki 2 Öğün (Sadeleştirilmiş) -->
+                  <div class="upcoming-meals-col">
+                    ${nextMeals.map(nm => `
+                      <div class="upcoming-meal-card">
+                        <div class="upcoming-header">
+                          <div style="display:flex; align-items:center; gap:6px;">
+                            <span class="upcoming-badge">${nm.mealIcon || '🍽️'} ${nm.mealLabel}</span>
+                            <span class="badge-timeslot-pill-sm">${nm.timeSlot || ''}</span>
+                          </div>
+                          <span class="badge-date-pill-sm">${nm.dateFormatted || ''}</span>
+                        </div>
+
+                        <div class="upcoming-items-list">
+                          ${(nm.items || []).filter(item => typeof item === 'string' || item.isActive !== false).map(item => {
+                            const name = typeof item === 'string' ? item : item.name;
+                            return `
+                              <div class="upcoming-item-row">
+                                <span class="upcoming-item-name" title="${name}">${name}</span>
+                              </div>`;
+                          }).join('')}
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>`
+            }
+          </section>
+
+          <section class="side-zone" id="sideZoneContainer">
+            ${activeSideSlides.map(s => s.html).join('')}
+          </section>
+        </main>
+
+        ${tickerHtml}
+      </div>
+    `;
+
+    updateTime();
+    startSideSlideShow(activeSideSlides.map(s => s.id), cfg.sideZoneSlideIntervalSeconds || 15);
+  }
+
+  function renderDishCardHtml(dish) {
+    if (!dish) return '';
+    const name = typeof dish === 'string' ? dish : (dish.name || 'Menü Öğesi');
+    return `
+      <div class="dish-card">
+        <div style="flex:1; min-width:0;">
+          <div class="dish-name">${name}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  let activeSlideIds = [];
+  function isActiveSlideVideoPlaying() {
+    const currentId = activeSlideIds && activeSlideIds[currentSideSlideIndex];
+    if (!currentId) return false;
+    const el = document.getElementById(currentId);
+    if (!el) return false;
+    const videos = el.querySelectorAll('video');
+    for (const v of videos) {
+      if (v.duration > 0 && !v.paused && !v.ended) return true;
+    }
+    return false;
+  }
+
+  // Canlı Yayın Slayt Görüntü Çekici (OBS Mantığı Slayt Döngüsü İçinde & Tam Ekran)
+  let slideLiveFeedTimer = null;
+  let fullscreenLiveFeedTimer = null;
+
+  function stopSlideLiveFeed() {
+    if (slideLiveFeedTimer) {
+      clearInterval(slideLiveFeedTimer);
+      slideLiveFeedTimer = null;
+    }
+  }
+
+  function startSlideLiveFeedForElement(el, onOfflineSkip) {
+    stopSlideLiveFeed();
+    if (!el) return;
+    const streamId = el.getAttribute('data-livestream');
+    if (!streamId) return;
+    const imgEl = el.querySelector('img.kdys-live-img');
+    if (!imgEl) return;
+
+    let failCount = 0;
+    let inFlight = false;
+    const fetchFrame = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const res = await fetch(`${apiBase}/api/livestream/frame/${encodeURIComponent(streamId)}?t=${Date.now()}`, { cache: 'no-store' });
+        if (res.ok) {
+          failCount = 0;
+          const blob = await res.blob();
+          const objUrl = URL.createObjectURL(blob);
+          const oldUrl = imgEl.dataset.blobUrl;
+          imgEl.src = objUrl;
+          imgEl.dataset.blobUrl = objUrl;
+          if (oldUrl) setTimeout(() => URL.revokeObjectURL(oldUrl), 300);
+        } else {
+          failCount++;
+          if (failCount >= 2 && typeof onOfflineSkip === 'function') {
+            stopSlideLiveFeed();
+            onOfflineSkip();
+          }
+        }
+      } catch (e) {
+        failCount++;
+      } finally {
+        inFlight = false;
+      }
+    };
+    fetchFrame();
+    slideLiveFeedTimer = setInterval(fetchFrame, 140);
+  }
+
+  function openFullscreenLiveOverlay(payload) {
+    const streamId = (payload && payload.streamId) ? payload.streamId : 'canli-1';
+    const title = (payload && payload.title) ? payload.title : 'Canlı Ekran Yayını';
+    let overlay = document.getElementById('liveStreamOverlay');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'liveStreamOverlay';
+      overlay.style.cssText = 'position:fixed; inset:0; z-index:950; background:#000; display:flex; align-items:center; justify-content:center;';
+      overlay.innerHTML = `
+        <img id="liveStreamOverlayImg" style="width:100%; height:100%; object-fit:contain; background:#000;" />
+        <div id="liveStreamOverlayBadge" style="position:absolute; top:18px; left:22px; background:rgba(192,57,43,0.92); color:#fff; font-size:13px; font-weight:800; padding:6px 12px; border-radius:8px; letter-spacing:0.6px;"></div>
+      `;
+      document.body.appendChild(overlay);
+    }
+    overlay.style.display = 'flex';
+    const badge = document.getElementById('liveStreamOverlayBadge');
+    if (badge) badge.textContent = `● CANLI • ${title}`;
+    const imgEl = document.getElementById('liveStreamOverlayImg');
+
+    if (fullscreenLiveFeedTimer) clearInterval(fullscreenLiveFeedTimer);
+    let inFlight = false;
+    const pull = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const res = await fetch(`${apiBase}/api/livestream/frame/${encodeURIComponent(streamId)}?t=${Date.now()}`, { cache: 'no-store' });
+        if (res.ok && imgEl) {
+          const blob = await res.blob();
+          const objUrl = URL.createObjectURL(blob);
+          const oldUrl = imgEl.dataset.blobUrl;
+          imgEl.src = objUrl;
+          imgEl.dataset.blobUrl = objUrl;
+          if (oldUrl) setTimeout(() => URL.revokeObjectURL(oldUrl), 300);
+        }
+      } catch (e) {}
+      finally { inFlight = false; }
+    };
+    pull();
+    fullscreenLiveFeedTimer = setInterval(pull, 130);
+  }
+
+  function closeFullscreenLiveOverlay() {
+    if (fullscreenLiveFeedTimer) {
+      clearInterval(fullscreenLiveFeedTimer);
+      fullscreenLiveFeedTimer = null;
+    }
+    const overlay = document.getElementById('liveStreamOverlay');
+    if (overlay) overlay.style.display = 'none';
+  }
+
+  function startSideSlideShow(slideIds, intervalSeconds) {
+    stopSlideLiveFeed();
+    if (sideSlideTimer) {
+      clearInterval(sideSlideTimer);
+      sideSlideTimer = null;
+    }
+    activeSlideIds = slideIds || [];
+    if (activeSlideIds.length <= 1) {
+      if (activeSlideIds.length === 1) {
+        const singleEl = document.getElementById(activeSlideIds[0]);
+        if (singleEl) {
+          singleEl.querySelectorAll('video').forEach(v => { v.loop = true; });
+          if (singleEl.getAttribute('data-livestream')) {
+            startSlideLiveFeedForElement(singleEl, null);
+          }
+        }
+      }
+      return;
+    }
+
+    if (currentSideSlideIndex >= activeSlideIds.length) {
+      currentSideSlideIndex = 0;
+    }
+
+    const defaultIntervalSec = Math.max(parseInt(intervalSeconds, 10) || 15, 3);
+    let elapsed = 0;
+
+    const advanceSlideNow = () => {
+      elapsed = 0;
+      stopSlideLiveFeed();
+      const prevEl = document.getElementById(activeSlideIds[currentSideSlideIndex]);
+      if (prevEl) {
+        prevEl.classList.remove('active');
+        prevEl.querySelectorAll('video').forEach(v => { try { v.pause(); } catch(e){} });
+      }
+      currentSideSlideIndex = (currentSideSlideIndex + 1) % activeSlideIds.length;
+      const nextEl = document.getElementById(activeSlideIds[currentSideSlideIndex]);
+      if (nextEl) {
+        nextEl.classList.add('active');
+        nextEl.querySelectorAll('video').forEach(v => {
+          try {
+            v.currentTime = 0;
+            v.play().catch(()=>{});
+          } catch(e){}
+        });
+        if (nextEl.getAttribute('data-livestream')) {
+          startSlideLiveFeedForElement(nextEl, () => advanceSlideNow());
+        }
+      }
+    };
+
+    const initialEl = document.getElementById(activeSlideIds[currentSideSlideIndex]);
+    if (initialEl && initialEl.getAttribute('data-livestream')) {
+      startSlideLiveFeedForElement(initialEl, () => advanceSlideNow());
+    }
+
+    sideSlideTimer = setInterval(() => {
+      if (!activeSlideIds || activeSlideIds.length <= 1) return;
+      elapsed += 1000;
+
+      const activeEl = document.getElementById(activeSlideIds[currentSideSlideIndex]);
+      const customSec = parseInt(activeEl?.getAttribute('data-duration'), 10);
+      const requiredMs = Math.max(customSec || defaultIntervalSec, 3) * 1000;
+
+      if (elapsed < requiredMs) return;
+      if (isActiveSlideVideoPlaying()) return;
+      advanceSlideNow();
+    }, 1000);
+  }
+
+  // ============================================================================
+  // KONFERANS MASA EKRANI RENDER MOTORU (Çok Modlu: Konuşmacı, Video, Afiş, Logo - Requirement 6)
+  // ============================================================================
+  async function renderDeskScreen() {
+    const deskMatch = deviceCode.match(/\d+$/);
+    const deskNum = deskMatch ? parseInt(deskMatch[0], 10) : 1;
+
+    let data = null;
+    try {
+      let res = await fetch(`${apiBase}/api/conference/by-device/${encodeURIComponent(deviceCode)}`);
+      if (!res.ok) {
+        res = await fetch(`${apiBase}/api/conference/desk/${deskNum}`);
+      }
+      if (res.ok) {
+        data = await res.json();
+        localStorage.setItem(`kdys_cache_${deviceCode}`, JSON.stringify(data));
+      }
+    } catch (e) {}
+
+    if (!data) {
+      const cached = localStorage.getItem(`kdys_cache_${deviceCode}`);
+      if (cached) {
+        try { data = JSON.parse(cached); } catch(e){}
+      }
+    }
+
+    if (!data) {
+      data = {
+        deskNumber: deskNum,
+        seminarTitle: "KURUMSAL STRATEJİK DEĞERLENDİRME ÇALIŞTAYI",
+        seminarSubtitle: "I. Oturum: Dijitalleşme ve Kurumsal Dönüşüm",
+        speaker: {
+          fullName: deskNum === 1 ? "Prof. Dr. Mehmet Özkan" : `Konuşmacı Masa ${deskNum}`,
+          title: "Daire Başkanı",
+          institution: "Yönetim Kurulu",
+          displayMode: "speaker",
+          scalePercent: 100
+        }
+      };
+    }
+
+    const contentDiv = document.getElementById('screenContent');
+    const speaker = data.speaker || { fullName: 'Konuşmacı Hazırlanıyor', title: '', institution: '', displayMode: 'speaker' };
+    const mode = (speaker.displayMode || 'speaker').toLowerCase();
+    const scale = (speaker.scalePercent || 100) / 100;
+
+    if (mode === 'video' && speaker.mediaUrl) {
+      contentDiv.innerHTML = `
+        <div style="width:100%; height:100%; background:#000; position:relative;">
+          <video src="${speaker.mediaUrl}" autoplay loop muted playsinline style="width:100%; height:100%; object-fit:contain;"></video>
+          <div class="desk-number-tag">MASA ${deskNum}</div>
+        </div>
+      `;
+    } else if (mode === 'image' && speaker.mediaUrl) {
+      contentDiv.innerHTML = `
+        <div class="conference-desk-container" style="background:#090d16; padding:20px;">
+          <div class="desk-number-tag">MASA ${deskNum}</div>
+          <img src="${speaker.mediaUrl}" alt="Afiş" style="max-height:85vh; max-width:90vw; object-fit:contain; border-radius:18px; transform:scale(${scale}); box-shadow:0 20px 50px rgba(0,0,0,0.6);" />
+          ${speaker.customText ? `<div style="font-size:24px; font-weight:700; color:#38bdf8; margin-top:16px;">${speaker.customText}</div>` : ''}
+        </div>
+      `;
+    } else if (mode === 'logo') {
+      contentDiv.innerHTML = `
+        <div class="conference-desk-container">
+          <div class="desk-number-tag">MASA ${deskNum}</div>
+          ${data.logoUrl ? `<img src="${data.logoUrl}" style="height:120px; object-fit:contain; margin-bottom:24px;" />` : ''}
+          <div style="font-size:42px; font-weight:900; color:#fff; max-width:800px; transform:scale(${scale});">${data.seminarTitle || 'KURUMSAL KONFERANS SALONU'}</div>
+          <div style="font-size:20px; color:#94a3b8; margin-top:16px;">${data.seminarSubtitle || ''}</div>
+        </div>
+      `;
+    } else {
+      // Varsayılan Konuşmacı Kartı
+      contentDiv.innerHTML = `
+        <div class="conference-desk-container">
+          <div class="desk-number-tag">MASA ${deskNum}</div>
+          <div class="desk-seminar-title">${data.seminarTitle || 'KURUMSAL KONFERANS SALONU'}</div>
+          
+          <div class="desk-speaker-box" style="transform:scale(${scale}); transform-origin:center center;">
+            ${speaker.photoUrl ? `<img src="${speaker.photoUrl}" style="width:90px; height:90px; border-radius:50%; object-fit:cover; margin-bottom:12px; border:3px solid #38bdf8;" />` : ''}
+            <div class="desk-speaker-name">${speaker.fullName || 'Konuşmacı'}</div>
+            <div class="desk-speaker-title">${speaker.title || ''}</div>
+            <div class="desk-speaker-institution">${speaker.institution || ''}</div>
+          </div>
+
+          <div style="font-size:18px; color:#93c5fd; font-weight:600;">${data.seminarSubtitle || ''}</div>
+        </div>
+      `;
+    }
+  }
+
+  // ============================================================================
+  // KONFERANS KÜRSÜ EKRANI (DİKEY 9:16)
+  // ============================================================================
+  async function renderLecternScreen() {
+    let data = null;
+    try {
+      let res = await fetch(`${apiBase}/api/conference/by-device/${encodeURIComponent(deviceCode)}`);
+      if (!res.ok) {
+        res = await fetch(`${apiBase}/api/conference/lectern`);
+      }
+      if (res.ok) {
+        data = await res.json();
+        localStorage.setItem(`kdys_cache_${deviceCode}`, JSON.stringify(data));
+      }
+    } catch(e) {}
+
+    if (!data) {
+      data = {
+        seminarTitle: "KÜRSÜ EKRANI",
+        speakerName: "Prof. Dr. Mehmet Özkan",
+        speakerTitle: "Açılış Konuşması",
+        remainingMinutes: 20,
+        customTitle: "Kalan Süre"
+      };
+    }
+
+    const contentDiv = document.getElementById('screenContent');
+    contentDiv.innerHTML = `
+      <div class="conference-lectern-container">
+        <div style="font-size:24px; color:#93c5fd; font-weight:800; letter-spacing:1px;">${data.seminarTitle || 'KÜRSÜ EKRANI'}</div>
+        
+        <div>
+          <div class="lectern-speaker-name">${data.speakerName || 'Kürsü'}</div>
+          <div style="font-size:28px; color:#f59e0b; font-weight:700; margin-top:10px;">${data.speakerTitle || ''}</div>
+          <div class="lectern-timer" id="lecternTimerDisplay">${data.remainingMinutes || '20'}:00</div>
+          <div style="font-size:22px; color:#94a3b8; font-weight:600;">${data.customTitle || 'Kalan Süre'}</div>
+        </div>
+
+        <div style="font-size:16px; color:#64748b; font-weight:600;">KDYS Dijital Kürsü Sistemi</div>
+      </div>
+    `;
+  }
+
+  // ============================================================================
+  // MEDYA MERKEZİ ANLIK ACİL / ZORUNLU YAYIN OVERRIDE (Requirement 7)
+  // ============================================================================
+  function applyEmergencyOverride(payload) {
+    if (!payload || !payload.mediaUrl) return;
+
+    const overlay = document.getElementById('overrideOverlay');
+    const container = document.getElementById('overrideMediaContainer');
+    const pill = document.getElementById('overrideTimerPill');
+
+    const isVideo = payload.mediaType === 'video' || payload.mediaUrl.endsWith('.mp4') || payload.mediaUrl.endsWith('.webm');
+
+    if (isVideo) {
+      container.innerHTML = `<video src="${payload.mediaUrl}" autoplay loop playsinline style="width:100%; height:100%; object-fit:contain;"></video>`;
+    } else {
+      container.innerHTML = `<img src="${payload.mediaUrl}" style="max-width:100%; max-height:100%; object-fit:contain;" />`;
+    }
+
+    pill.innerText = `📢 ${payload.title || 'Zorunlu Yayın'}`;
+    overlay.classList.add('active');
+
+    if (overrideTimer) clearTimeout(overrideTimer);
+
+    if (payload.expiresAt) {
+      const remainingMs = new Date(payload.expiresAt).getTime() - new Date().getTime();
+      if (remainingMs > 0) {
+        overrideTimer = setTimeout(() => {
+          cancelEmergencyOverride();
+        }, remainingMs);
+      }
+    }
+  }
+
+  function cancelEmergencyOverride() {
+    if (overrideTimer) clearTimeout(overrideTimer);
+    const overlay = document.getElementById('overrideOverlay');
+    overlay.classList.remove('active');
+    document.getElementById('overrideMediaContainer').innerHTML = '';
+  }
+
+  // ============================================================================
+  // MEDYA OYNATICI (GENEL TV / AKILLI TAHTA)
+  // ============================================================================
+  async function renderMediaPlaylistScreen() {
+    const contentDiv = document.getElementById('screenContent');
+    contentDiv.innerHTML = `
+      <div style="width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#0f172a;">
+        <div style="font-size:48px; font-weight:900; color:#fff; margin-bottom:16px;">${deviceCode}</div>
+        <div style="font-size:22px; color:#38bdf8;">Kurumsal Genel Yayın Oynatıcı Aktif</div>
+      </div>
+    `;
+  }
+
+  function getDefaultDiningDemoData() {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const lunchItems = [
+      { name: "Süzme Mercimek Çorbası", category: "Çorba", imageUrl: "https://images.unsplash.com/photo-1547592166-23ac45744acd?w=300", defaultIcon: "🥣", calories: 180, allergens: "Glüten içermez" },
+      { name: "Fırın Güveç / İzmir Köfte", category: "Ana Yemek", imageUrl: "https://images.unsplash.com/photo-1529042410759-befb1204b468?w=300", defaultIcon: "🍲", calories: 420, allergens: "Kırmızı Et" },
+      { name: "Şehriyeli Pirinç Pilavı", category: "Yardımcı Yemek", imageUrl: "https://images.unsplash.com/photo-1512058564366-18510be2db19?w=300", defaultIcon: "🍚", calories: 240, allergens: "Glüten" },
+      { name: "Fırın Sütlaç", category: "Tatlı", imageUrl: "https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=300", defaultIcon: "🍰", calories: 260, allergens: "Laktoz" },
+      { name: "Mevsim Salata & Ayran", category: "Garnitür", imageUrl: "https://images.unsplash.com/photo-1540420773420-3366772f4999?w=300", defaultIcon: "🥗", calories: 110 }
+    ];
+    const dinnerItems = [
+      { name: "Ezogelin Çorbası", category: "Çorba", defaultIcon: "🥣", calories: 190, allergens: "Glüten" },
+      { name: "Tavuk Sote / Sebzeli Piliç", category: "Ana Yemek", defaultIcon: "🍗", calories: 380 },
+      { name: "Bulgur Pilavı", category: "Yardımcı Yemek", defaultIcon: "🍚", calories: 220, allergens: "Glüten" },
+      { name: "Mevsim Meyvesi / Elma", category: "Meyve", defaultIcon: "🍎", calories: 95 }
+    ];
+    const breakfastItems = [
+      { name: "Haşlanmış Yumurta / Menemen", category: "Sıcak", defaultIcon: "🍳", calories: 160, allergens: "Yumurta" },
+      { name: "Beyaz Peynir & Taze Kaşar", category: "Kahvaltılık", defaultIcon: "🧀", calories: 210, allergens: "Laktoz" },
+      { name: "Siyah & Yeşil Zeytin", category: "Kahvaltılık", defaultIcon: "🫒", calories: 120 },
+      { name: "Süzme Bal & Tereyağı", category: "Tatlı", defaultIcon: "🍯", calories: 180, allergens: "Süt Ürünü" },
+      { name: "Domates & Salatalık Söğüş", category: "Söğüş", defaultIcon: "🍅", calories: 60 }
+    ];
+
+    return {
+      config: {
+        institutionName: "KURUMSAL DİJİTAL YAYIN SİSTEMİ",
+        logoUrl: null,
+        showDishImages: true,
+        showAllergens: true,
+        showCalories: false,
+        sideZoneSlideIntervalSeconds: 10,
+        marqueeTickerText: "Afiyet olsun. Yemekhane çalışma saatleri: Kahvaltı 07:30 - 09:30, Öğle 12:00 - 13:30, Akşam 18:00 - 19:30"
+      },
+      activeMeal: {
+        date: todayStr,
+        dateFormatted: "Bugün",
+        mealType: "Lunch",
+        mealLabel: "ÖĞLE YEMEĞİ",
+        mealIcon: "🍲",
+        timeSlot: "10:00 - 15:00",
+        items: lunchItems,
+        totalCalories: 1210,
+        dietaryNote: "Zengin protein ve lif dengesiyle hazırlanmıştır."
+      },
+      nextMeals: [
+        {
+          date: todayStr,
+          dateFormatted: "Bugün",
+          mealType: "Dinner",
+          mealLabel: "AKŞAM YEMEĞİ",
+          mealIcon: "🌙",
+          timeSlot: "15:00 - 22:00",
+          items: dinnerItems,
+          totalCalories: 885
+        },
+        {
+          date: todayStr,
+          dateFormatted: "Yarın",
+          mealType: "Breakfast",
+          mealLabel: "KAHVALTI MENÜSÜ",
+          mealIcon: "🍳",
+          timeSlot: "22:00 - 10:00",
+          items: breakfastItems,
+          totalCalories: 730
+        }
+      ],
+      weeklyMenus: [
+        { menuDate: "Pazartesi", mainDish: "Fırın Güveç / Köfte" },
+        { menuDate: "Salı", mainDish: "Tavuk Sote / Sebzeli" },
+        { menuDate: "Çarşamba", mainDish: "Etli Kuru Fasulye" },
+        { menuDate: "Perşembe", mainDish: "Fırın Tavuk Baget" },
+        { menuDate: "Cuma", mainDish: "Tas Kebabı" }
+      ],
+      announcements: [
+        { contentText: "Dengeli beslenme bağışıklığınızı güçlendirir. Günde en az 2 litre su tüketmeyi unutmayınız." }
+      ]
+    };
+  }
+
+  // Yemekhane öğün ve gece yarısı gün geçişini (tarihli slaytlar için) otomatik kontrol et
+  setInterval(() => {
+    if (deviceCode && (deviceCode.includes('DINE') || (window.kioskScreenType || '').toLowerCase() === 'dininghall')) {
+      if (getPlayerTodayIso() !== lastRenderedDiningDayIso) {
+        lastRenderedDiningDataJson = '';
+      }
+      renderDiningScreen();
+    }
+  }, 30000);
+
+  // ============================================================================
+  // SIGNALR GERÇEK ZAMANLI İLETİŞİM HUB
+  // ============================================================================
+  function initSignalR() {
+    if (typeof signalR === 'undefined') return;
+
+    const connection = new signalR.HubConnectionBuilder()
+      .withUrl(`${apiBase}/hub/screens`)
+      .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
+      .build();
+
+    connection.on("DiningContentUpdated", () => loadScreenContent());
+    connection.on("DiningConfigUpdated", () => loadScreenContent());
+    connection.on("ConferenceScreensReload", () => loadScreenContent());
+    connection.on("PlaylistUpdated", () => loadScreenContent());
+    connection.on("DeskUpdated", (data) => loadScreenContent());
+    connection.on("LecternUpdated", () => loadScreenContent());
+
+    // Anlık Zorunlu Yayın Sinyalleri
+    connection.on("EmergencyOverride", (payload) => {
+      applyEmergencyOverride(payload);
+    });
+    connection.on("CancelOverride", () => {
+      cancelEmergencyOverride();
+    });
+
+    // Canlı Ekran Yayını (OBS Mantığı) Sinyalleri
+    connection.on("LiveStreamStarted", (payload) => {
+      if (payload && payload.mode === 'fullscreen') {
+        openFullscreenLiveOverlay(payload);
+      }
+    });
+    connection.on("LiveStreamStopped", () => {
+      closeFullscreenLiveOverlay();
+    });
+
+    // Kiosk Eşleşme Onayı (Requirement 8)
+    connection.on("PairingApproved", (data) => {
+      if ((data.macAddress && data.macAddress.toUpperCase() === kioskMac.toUpperCase()) || !deviceCode) {
+        if (pairingPollTimer) { clearInterval(pairingPollTimer); pairingPollTimer = null; }
+        deviceCode = data.deviceCode;
+        window.kioskScreenType = data.type || window.kioskScreenType || '';
+        localStorage.setItem('kdys_device_code', deviceCode);
+        if (window.kioskScreenType) localStorage.setItem('kdys_screen_type', window.kioskScreenType);
+        document.getElementById('pairingScreen').classList.remove('active');
+        loadScreenContent();
+      }
+    });
+
+    // Ekran Silindiğinde (Requirement 9)
+    connection.on("ScreenUnregistered", () => {
+      localStorage.removeItem('kdys_device_code');
+      deviceCode = '';
+      performHandshake();
+    });
+
+    connection.start()
+      .then(() => {
+        if (deviceCode) connection.invoke("RegisterScreen", deviceCode);
+        setInterval(() => {
+          if (deviceCode) connection.invoke("Heartbeat", deviceCode);
+        }, 30000);
+      })
+      .catch(err => console.warn("SignalR bağlantısı kurulamadı:", err));
+  }
+
+  // Başlat
+  performHandshake();
+  initSignalR();
+</script>
+
+  <!-- GİZLİ YÖNETİCİ KİLİDİ & PIN MODALI -->
+  <div id="kioskLockModal" class="kiosk-lock-modal">
+    <div class="kiosk-lock-box">
+      <!-- 1. Aşama: PIN Girişi -->
+      <div id="kioskPinStage">
+        <div style="font-size:36px; margin-bottom:8px;">🔒</div>
+        <h2 style="font-size:18px; font-weight:800; color:#38bdf8; margin-bottom:4px;">Ekran Güvenlik Kilidi</h2>
+        <p style="font-size:11px; color:#94a3b8;">Yönetici müdahalesi için 4 haneli PIN kodunu giriniz</p>
+        
+        <input type="password" id="kioskPinInput" class="kiosk-pin-input" maxlength="6" readonly placeholder="••••">
+        
+        <div class="kiosk-numpad">
+          <button class="kiosk-num-btn" onclick="pressKioskKey('1')">1</button>
+          <button class="kiosk-num-btn" onclick="pressKioskKey('2')">2</button>
+          <button class="kiosk-num-btn" onclick="pressKioskKey('3')">3</button>
+          <button class="kiosk-num-btn" onclick="pressKioskKey('4')">4</button>
+          <button class="kiosk-num-btn" onclick="pressKioskKey('5')">5</button>
+          <button class="kiosk-num-btn" onclick="pressKioskKey('6')">6</button>
+          <button class="kiosk-num-btn" onclick="pressKioskKey('7')">7</button>
+          <button class="kiosk-num-btn" onclick="pressKioskKey('8')">8</button>
+          <button class="kiosk-num-btn" onclick="pressKioskKey('9')">9</button>
+          <button class="kiosk-num-btn" style="color:#ef4444; font-size:15px;" onclick="clearKioskPin()">SİL</button>
+          <button class="kiosk-num-btn" onclick="pressKioskKey('0')">0</button>
+          <button class="kiosk-num-btn" style="background:#10b981; color:#fff;" onclick="submitKioskPin()">✓</button>
+        </div>
+
+        <div id="kioskPinError" style="font-size:11.5px; color:#ef4444; font-weight:700; min-height:18px; margin-bottom:8px;"></div>
+        <button class="kiosk-action-btn" style="background:#1e293b; color:#cbd5e1;" onclick="closeKioskModal()">Kapat (Yayına Dön)</button>
+      </div>
+
+      <!-- 2. Aşama: Yönetici Menüsü (Doğru PIN sonrası) -->
+      <div id="kioskMenuStage" style="display:none;">
+        <div style="font-size:36px; margin-bottom:8px;">🛠️</div>
+        <h2 style="font-size:18px; font-weight:800; color:#10b981; margin-bottom:4px;">Yönetici Ekran Menüsü</h2>
+        <p style="font-size:11px; color:#94a3b8; margin-bottom:16px;" id="kioskDeviceCodeLabel"></p>
+
+        <button class="kiosk-action-btn" style="background:#0284c7; color:#fff;" onclick="toggleKioskFullscreen()">⛶ Tam Ekran Aç / Kapat</button>
+        <button class="kiosk-action-btn" style="background:#1e293b; color:#38bdf8; border:1px solid #38bdf8;" onclick="location.reload()">🔄 Ekranı Yeniden Yükle</button>
+        <button class="kiosk-action-btn" style="background:#1e293b; color:#10b981; border:1px solid #10b981;" onclick="switchEmergencyDevicePrompt()">🆘 Acil Durum Sabit Ekran Kodu Seç</button>
+        <button class="kiosk-action-btn" style="background:#1e293b; color:#fbbf24; border:1px solid #fbbf24;" onclick="openAdminPanelFromKiosk()">⚙️ Yönetim Paneline Git</button>
+        <button class="kiosk-action-btn" style="background:#1e293b; color:#f87171; border:1px solid #ef4444;" onclick="changeKioskPinPrompt()">🔑 PIN Kodunu Değiştir</button>
+        <button class="kiosk-action-btn" style="background:#dc2626; color:#fff;" onclick="resetKioskDeviceCode()">⚠️ Ekran Eşleşmesini Sıfırla (MAC Modu)</button>
+        <button class="kiosk-action-btn" style="background:#334155; color:#cbd5e1; margin-top:14px;" onclick="closeKioskModal()">Yayına Geri Dön</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

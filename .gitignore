@@ -1,0 +1,29 @@
+# Gizli ortam değişkenleri
+.env
+*.env.local
+
+# .NET derleme çıktıları
+backend/bin/
+backend/obj/
+
+# Node.js ve Electron çıktıları
+**/node_modules/
+clients/windows/dist/
+npm-debug.log*
+
+# Android / Gradle çıktıları
+clients/android-tv/.gradle/
+clients/android-tv/build/
+clients/android-tv/app/build/
+clients/android-tv/local.properties
+clients/android-tv/.idea/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# İşletim sistemi & editör geçici dosyaları
+.DS_Store
+Thumbs.db
+.vscode/
+*.log

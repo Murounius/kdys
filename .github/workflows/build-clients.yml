@@ -1,0 +1,63 @@
+name: KDYS Kurulum Dosyalarini Derle (Windows EXE & Android/Google TV APK)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-windows-exe:
+    name: Windows Kurulum (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Kaynak kodu al
+        uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Bagimliliklari yukle ve EXE derle
+        working-directory: clients/windows
+        run: |
+          npm install
+          npm run build:win
+
+      - name: Windows kurulum dosyalarini yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: KDYS-Windows-Kurulum
+          path: clients/windows/dist/*.exe
+
+  build-android-tv-apk:
+    name: Android ve Google TV Kurulum (.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kaynak kodu al
+        uses: actions/checkout@v4
+
+      - name: JDK 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Gradle kur
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Android / Google TV APK derle
+        working-directory: clients/android-tv
+        run: gradle assembleDebug
+
+      - name: APK dosyasini yeniden adlandir
+        run: cp clients/android-tv/app/build/outputs/apk/debug/app-debug.apk clients/android-tv/KDYS-Android-GoogleTV.apk
+
+      - name: Android / Google TV APK dosyasini yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: KDYS-Android-GoogleTV-APK
+          path: clients/android-tv/KDYS-Android-GoogleTV.apk

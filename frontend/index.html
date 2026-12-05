@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KDYS – Kurum Dijital Yayın Sistemi Portalı</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: radial-gradient(circle at center, #1e293b, #090d16 85%);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .portal-box {
+      background: rgba(17, 24, 39, 0.75);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 28px;
+      padding: 48px;
+      max-width: 720px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
+    }
+    .badge {
+      display: inline-block;
+      padding: 6px 16px;
+      background: rgba(59, 130, 246, 0.15);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      color: #60a5fa;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 20px;
+      letter-spacing: 1px;
+    }
+    h1 {
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      margin-bottom: 12px;
+    }
+    p {
+      color: #94a3b8;
+      font-size: 15px;
+      line-height: 1.6;
+      margin-bottom: 36px;
+    }
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .portal-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 20px;
+      border-radius: 20px;
+      text-decoration: none;
+      transition: all 0.25s ease;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .portal-btn:hover {
+      transform: translateY(-4px);
+    }
+    .btn-player {
+      background: linear-gradient(135deg, #10b981, #047857);
+      color: white;
+      box-shadow: 0 10px 25px rgba(16, 185, 129, 0.35);
+    }
+    .btn-admin {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: white;
+      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.35);
+    }
+    .btn-icon {
+      font-size: 36px;
+      margin-bottom: 12px;
+    }
+    .btn-title {
+      font-size: 18px;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+    .btn-desc {
+      font-size: 12px;
+      opacity: 0.85;
+      font-weight: 500;
+    }
+  </style>
+  <script>
+    // Eğer ?device parametresi ile açıldıysa doğrudan player'a yönlendir
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('device')) {
+      window.location.href = 'player/' + window.location.search;
+    }
+  </script>
+</head>
+<body>
+
+  <div class="portal-box">
+    <div class="badge">KDYS KURUMSAL YAYIN AĞI</div>
+    <h1>Kurum Dijital Yayın Sistemi</h1>
+    <p>Ekranları yönetmek için Yönetim Paneline girebilir veya yayın ekranını canlı modda başlatabilirsiniz.</p>
+
+    <div class="btn-grid">
+      <a href="player/?device=KDYS-DINE-01" class="portal-btn btn-player">
+        <div class="btn-icon">📺</div>
+        <div class="btn-title">Ekran Oynatıcı</div>
+        <div class="btn-desc">Yemekhane, Konferans Masaları ve TV Ekranı</div>
+      </a>
+
+      <a href="admin/" class="portal-btn btn-admin">
+        <div class="btn-icon">⚙️</div>
+        <div class="btn-title">Yönetim Paneli</div>
+        <div class="btn-desc">Menü, Konferans ve Cihaz Ayarları</div>
+      </a>
+    </div>
+  </div>
+
+</body>
+</html>

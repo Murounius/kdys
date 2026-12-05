@@ -1,0 +1,36 @@
+{
+  "name": "kdys-desktop",
+  "version": "2.0.0",
+  "author": "KDYS",
+  "description": "KDYS Windows Masaustu Uygulamasi (Tam Ekran / Pencere Modu, Otomatik IP Kesfi, Canli Ekran Yayini)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis portable"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "^32.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "tr.kdys.desktop",
+    "productName": "KDYS Ekran",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}

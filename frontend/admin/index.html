@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KDYS — Yönetim Paneli</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- OTURUM GİRİŞ EKRANI -->
+  <div id="loginOverlay" class="login-overlay">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-mark">KD</div>
+        <div>
+          <h1>KDYS Yönetim Paneli</h1>
+          <p>Kurumsal Dijital Yayın Sistemi</p>
+        </div>
+      </div>
+
+      <div id="loginErrorBox" class="notice warn" style="display:none; color:var(--danger); border-color:var(--danger); background:var(--danger-soft);"></div>
+
+      <form id="loginForm" onsubmit="handleLoginSubmit(event)">
+        <div class="field">
+          <label for="loginUsername">Kullanıcı Adı</label>
+          <input type="text" id="loginUsername" class="input" placeholder="admin" required autocomplete="username">
+        </div>
+        <div class="field">
+          <label for="loginPassword">Şifre</label>
+          <input type="password" id="loginPassword" class="input" placeholder="••••••••" required autocomplete="current-password">
+        </div>
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-lg" style="width:100%; margin-top:6px;">
+          Giriş Yap
+        </button>
+      </form>
+      <p class="help-text" style="text-align:center; margin-top:14px;">
+        Varsayılan hesap: <strong>admin</strong> / <strong>KdysAdmin2026!</strong>
+      </p>
+    </div>
+  </div>
+
+  <!-- SOL AĞAÇ MENÜSÜ -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand-mark" style="width:34px; height:34px; font-size:14px;">KD</div>
+      <div>
+        <div class="brand-title">KDYS Panel</div>
+        <div class="brand-sub">Yayın Yönetimi</div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav" id="sidebarNav">
+      <div class="nav-group">
+        <div class="nav-group-label">Genel</div>
+        <button class="nav-item active" data-page="page-overview" onclick="navigateTo('page-overview', this)">
+          <span class="nav-icon">▪</span> Özet
+        </button>
+      </div>
+
+      <div class="nav-group" id="navGroupDining">
+        <div class="nav-group-label">Yemekhane</div>
+        <button class="nav-item" data-page="page-menu" onclick="navigateTo('page-menu', this)">
+          <span class="nav-icon">▪</span> Yemek Menüsü
+        </button>
+        <button class="nav-item" data-page="page-slides" onclick="navigateTo('page-slides', this)">
+          <span class="nav-icon">▪</span> Slayt Takvimi
+          <span class="nav-badge" id="navSlideCount">0</span>
+        </button>
+        <button class="nav-item" data-page="page-dining-settings" onclick="navigateTo('page-dining-settings', this)">
+          <span class="nav-icon">▪</span> Ekran Görünümü
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-group-label">Yayın Araçları</div>
+        <button class="nav-item" data-page="page-livestream" onclick="navigateTo('page-livestream', this)">
+          <span class="nav-icon">▪</span> Canlı Ekran Yayını
+          <span class="nav-badge" id="navLiveBadge" style="display:none;">CANLI</span>
+        </button>
+        <button class="nav-item" data-page="page-studio" onclick="navigateTo('page-studio', this)">
+          <span class="nav-icon">▪</span> Görsel Düzenleyici
+        </button>
+        <button class="nav-item" data-page="page-media" onclick="navigateTo('page-media', this)">
+          <span class="nav-icon">▪</span> Medya Arşivi
+        </button>
+      </div>
+
+      <div class="nav-group" id="navGroupConference">
+        <div class="nav-group-label">Konferans Salonu</div>
+        <button class="nav-item" data-page="page-conference" onclick="navigateTo('page-conference', this)">
+          <span class="nav-icon">▪</span> Masa ve Kürsü
+        </button>
+      </div>
+
+      <div class="nav-group" id="navGroupSystem">
+        <div class="nav-group-label">Sistem</div>
+        <button class="nav-item" data-page="page-screens" onclick="navigateTo('page-screens', this)">
+          <span class="nav-icon">▪</span> Ekranlar ve MAC
+          <span class="nav-badge" id="navPendingBadge" style="display:none;">0</span>
+        </button>
+        <button class="nav-item" data-page="page-preview" onclick="navigateTo('page-preview', this)">
+          <span class="nav-icon">▪</span> Canlı Önizleme
+        </button>
+        <button class="nav-item" data-page="page-settings" onclick="navigateTo('page-settings', this)">
+          <span class="nav-icon">▪</span> Ayarlar ve Hesap
+        </button>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div>
+          <div class="name" id="sidebarUserName">Yönetici</div>
+          <div class="role" id="sidebarUserRole">Sistem Yöneticisi</div>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="logoutUser()">Çıkış</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ANA ALAN -->
+  <div class="main-shell">
+    <header class="topbar">
+      <div class="topbar-title" id="topbarPageTitle">Özet</div>
+      <div class="topbar-actions">
+        <span class="status-pill" id="serverStatusPill"><span class="status-dot"></span> Sunucu bağlı</span>
+        <button class="btn btn-secondary btn-sm" id="themeToggleBtn" onclick="toggleTheme()">Koyu Tema</button>
+        <a href="../player/index.html?device=KDYS-DINE-01" target="_blank" class="btn btn-soft btn-sm">Yemekhane Ekranını Aç</a>
+      </div>
+    </header>
+
+    <main class="content-area">
+
+      <!-- ================================================================== -->
+      <!-- 1. ÖZET -->
+      <!-- ================================================================== -->
+      <section id="page-overview" class="page-section active">
+        <div class="page-head">
+          <div>
+            <h2>Sistem Özeti</h2>
+            <p>Bağlı ekranlar, planlanan yemek menüleri ve aktif yayın durumu</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary" onclick="navigateTo('page-menu')">Yemek Menüsü Ekle</button>
+            <button class="btn btn-secondary" onclick="navigateTo('page-slides')">Slayt Planla</button>
+            <button class="btn btn-secondary" onclick="navigateTo('page-livestream')">Canlı Ekran Yayını</button>
+          </div>
+        </div>
+
+        <div id="dashActiveOverrideBox" class="card" style="display:none; border-color:var(--accent); background:var(--accent-soft);">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+            <div>
+              <strong>Aktif Zorunlu Yayın Devrede</strong>
+              <div class="card-sub" id="dashOverrideDesc">Hedef ekranlarda geçici yayın gösteriliyor.</div>
+            </div>
+            <button class="btn btn-danger-solid btn-sm" onclick="cancelActiveBroadcast()">Zorunlu Yayını Kapat</button>
+          </div>
+        </div>
+
+        <div class="grid-4" style="margin-bottom:20px;">
+          <div class="stat-card">
+            <div class="stat-label">Kayıtlı Ekranlar</div>
+            <div class="stat-value" id="statTotalScreens">0</div>
+            <div class="stat-foot" id="statOnlineScreens">0 çevrimiçi</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Planlı Yemek Haftası</div>
+            <div class="stat-value" id="statPlannedWeeks">0</div>
+            <div class="stat-foot">Sınırsız hafta destekli</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Bugün Aktif Slayt</div>
+            <div class="stat-value" id="statTodaySlides">0</div>
+            <div class="stat-foot" id="statTotalSlides">Toplam 0 slayt</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Canlı Ekran Yayını</div>
+            <div class="stat-value" id="statLiveStatus">Kapalı</div>
+            <div class="stat-foot" id="statLiveDetail">Pencere / bölge paylaşımı hazır</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">Hızlı İşlemler</div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:9px;">
+              <button class="btn btn-secondary" style="justify-content:space-between;" onclick="navigateTo('page-menu')">
+                <span>Haftalık yemek listesi gir veya kopyala</span><span>→</span>
+              </button>
+              <button class="btn btn-secondary" style="justify-content:space-between;" onclick="navigateTo('page-slides')">
+                <span>Tarihli slayt takvimi oluştur (30+ gün toplu ekleme)</span><span>→</span>
+              </button>
+              <button class="btn btn-secondary" style="justify-content:space-between;" onclick="navigateTo('page-livestream')">
+                <span>Bilgisayardan pencere veya bölgeyi canlı yayınla</span><span>→</span>
+              </button>
+              <button class="btn btn-secondary" style="justify-content:space-between;" onclick="navigateTo('page-screens')">
+                <span>Yeni cihaz / MAC adresi eşleştir</span><span>→</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">Bağlı Ekran Durumu</div>
+              <button class="btn btn-secondary btn-sm" onclick="loadScreensList()">Yenile</button>
+            </div>
+            <div id="overviewScreensList" style="display:flex; flex-direction:column; gap:8px;">
+              <p class="card-sub">Yükleniyor...</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- 2. YEMEK MENÜSÜ (SINIRSIZ HAFTA PLANLAMA) -->
+      <!-- ================================================================== -->
+      <section id="page-menu" class="page-section">
+        <div class="page-head">
+          <div>
+            <h2>Yemek Menüsü Planlama</h2>
+            <p>İstediğiniz kadar ileri veya geri tarihe sınırsız hafta ekleyebilir, mevcut haftaları başka haftalara kopyalayabilirsiniz.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-secondary" onclick="openCopyWeekModal()">Haftayı Kopyala</button>
+            <label class="btn btn-soft" style="cursor:pointer;">
+              Görselden Menü Aktar
+              <input type="file" id="aiMenuImageInput" accept="image/*" style="display:none;" onchange="handleMenuImageUpload(this)">
+            </label>
+            <button class="btn btn-secondary btn-sm" onclick="promptGeminiApiKey()" title="Görsel okuma API anahtarı">API Anahtarı</button>
+          </div>
+        </div>
+
+        <div id="aiParseStatusBar" class="notice" style="display:none;"></div>
+
+        <div style="display:grid; grid-template-columns: 330px 1fr; gap:20px; align-items:start;">
+          <!-- SOL SÜTUN: AYLIK TAKVİM & KAYITLI HAFTALAR -->
+          <div>
+            <div class="card">
+              <div class="card-head" style="margin-bottom:10px;">
+                <button class="btn btn-secondary btn-sm" onclick="changeCalMonth(-1)">‹</button>
+                <strong id="calMonthTitle" style="font-size:14px;">Aralık 2026</strong>
+                <button class="btn btn-secondary btn-sm" onclick="changeCalMonth(1)">›</button>
+              </div>
+              <div class="cal-grid" style="margin-bottom:6px;">
+                <div class="cal-dow">Pt</div><div class="cal-dow">Sa</div><div class="cal-dow">Ça</div>
+                <div class="cal-dow">Pe</div><div class="cal-dow">Cu</div><div class="cal-dow">Ct</div><div class="cal-dow">Pz</div>
+              </div>
+              <div id="calendarDaysGrid" class="cal-grid"></div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; gap:6px;">
+                <input type="date" id="manualDateJump" class="input" style="padding:5px 8px; font-size:12.5px;" onchange="selectMenuDate(this.value)">
+                <button class="btn btn-secondary btn-sm" onclick="jumpToToday()">Bugün</button>
+              </div>
+              <div style="display:flex; gap:10px; font-size:11.5px; color:var(--text-muted); margin-top:10px;">
+                <span><span class="cal-dot b" style="display:inline-block;"></span> Kahvaltı</span>
+                <span><span class="cal-dot l" style="display:inline-block;"></span> Öğle</span>
+                <span><span class="cal-dot d" style="display:inline-block;"></span> Akşam</span>
+              </div>
+            </div>
+
+            <!-- KAYITLI TÜM HAFTALAR (SINIRSIZ) -->
+            <div class="card">
+              <div class="card-head" style="margin-bottom:10px;">
+                <div>
+                  <div class="card-title">Kayıtlı Haftalar</div>
+                  <div class="card-sub">Sınırsız sayıda hafta ekleyebilirsiniz</div>
+                </div>
+                <button class="btn btn-soft btn-sm" onclick="jumpToNextEmptyWeek()">+ Yeni Hafta</button>
+              </div>
+              <div id="plannedWeeksList" class="week-list">
+                <p class="card-sub">Yükleniyor...</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- SAĞ SÜTUN: SEÇİLİ GÜNÜN 3 ÖĞÜN DÜZENLEYİCİSİ -->
+          <div>
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title" id="selectedDateHeader">Tarih seçin</div>
+                  <div class="card-sub" id="selectedWeekRangeSub">Hafta aralığı</div>
+                </div>
+                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                  <button class="btn btn-secondary btn-sm" onclick="shiftSelectedDate(-7)">« Önceki Hafta</button>
+                  <button class="btn btn-secondary btn-sm" onclick="shiftSelectedDate(7)">Sonraki Hafta »</button>
+                </div>
+              </div>
+
+              <!-- Öğün Seçici -->
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                <div class="segmented">
+                  <button type="button" id="mealTabBreakfast" onclick="switchMealTab('Breakfast')">Kahvaltı</button>
+                  <button type="button" id="mealTabLunch" class="active" onclick="switchMealTab('Lunch')">Öğle Yemeği</button>
+                  <button type="button" id="mealTabDinner" onclick="switchMealTab('Dinner')">Akşam Yemeği</button>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <label for="mealServiceHoursInput" style="font-size:12px; color:var(--text-muted); margin:0;">Servis Saati:</label>
+                  <input type="text" id="mealServiceHoursInput" class="input" style="width:130px; padding:5px 8px; text-align:center;" placeholder="12:00 - 13:30">
+                </div>
+              </div>
+
+              <!-- Hızlı Metin Girişi -->
+              <details style="margin-bottom:14px; border:1px solid var(--border); border-radius:var(--radius-sm); padding:9px 12px; background:var(--bg-subtle);">
+                <summary style="cursor:pointer; font-size:12.5px; font-weight:600; color:var(--text-secondary);">Hızlı Metin ile Yemek Aktar (Virgül veya satırla ayrılmış)</summary>
+                <div style="margin-top:10px;">
+                  <textarea id="quickTextInput" class="textarea" rows="2" placeholder="Örn: Mercimek Çorbası, Orman Kebabı, Pirinç Pilavı, Ayran"></textarea>
+                  <div style="display:flex; gap:8px; margin-top:8px;">
+                    <button type="button" class="btn btn-primary btn-sm" onclick="importQuickText(false)">Listeyi Değiştir</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="importQuickText(true)">Mevcut Listeye Ekle</button>
+                  </div>
+                </div>
+              </details>
+
+              <!-- Yemek Çeşitleri -->
+              <div id="mealSlotsContainer"></div>
+
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:14px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="addNewMealSlot()">+ Yemek Satırı Ekle</button>
+                <div style="display:flex; gap:8px;">
+                  <button type="button" class="btn btn-primary" onclick="saveActiveMeal()">Bu Öğünü Kaydet</button>
+                  <button type="button" class="btn btn-success" onclick="saveAllDayMeals()">Günün 3 Öğününü Kaydet</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Seçili Haftanın Özet Tablosu -->
+            <div class="card">
+              <div class="card-head">
+                <div class="card-title">Haftalık Önizleme</div>
+                <button class="btn btn-danger btn-sm" onclick="deleteCurrentWeekMenus()">Bu Haftayı Temizle</button>
+              </div>
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th style="width:130px;">Gün</th>
+                      <th>Kahvaltı</th>
+                      <th>Öğle</th>
+                      <th>Akşam</th>
+                    </tr>
+                  </thead>
+                  <tbody id="weeklySummaryTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- 3. SLAYT TAKVİMİ (TARİH BAZLI, SINIRSIZ, TOPLU ARDIŞIK, CANLI YAYIN) -->
+      <!-- ================================================================== -->
+      <section id="page-slides" class="page-section">
+        <div class="page-head">
+          <div>
+            <h2>Slayt Takvimi</h2>
+            <p>Her slayta ayrı süre ve tarih atayın. Birden fazla görsel yükleyip belirlediğiniz tarihten itibaren günlere otomatik dağıtabilir, sürükleyerek sırayı değiştirebilirsiniz.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary" onclick="openBulkSlideModal()">+ Çoklu Slayt Ekle / Günlere Dağıt</button>
+            <button class="btn btn-soft" onclick="openAddLiveSlideModal()">+ Canlı Yayın Slaytı Ekle</button>
+            <button class="btn btn-secondary" onclick="openAddEmbedSlideModal()">+ Web / Embed Ekle</button>
+            <button class="btn btn-success" onclick="saveSlidesToServer()">Değişiklikleri Yayınla</button>
+          </div>
+        </div>
+
+        <!-- Filtre & Hızlı İşlem Çubuğu -->
+        <div class="card" style="padding:13px 16px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div class="segmented">
+                <button type="button" id="slideFilterAll" class="active" onclick="setSlideFilter('all')">Tümü</button>
+                <button type="button" id="slideFilterToday" onclick="setSlideFilter('today')">Bugün Yayında</button>
+                <button type="button" id="slideFilterScheduled" onclick="setSlideFilter('scheduled')">Tarihli</button>
+                <button type="button" id="slideFilterAlways" onclick="setSlideFilter('always')">Her Gün</button>
+              </div>
+              <input type="date" id="slideDateFilterInput" class="input" style="width:150px; padding:5px 8px; font-size:12.5px;" onchange="setSlideDateFilter(this.value)" title="Belirli bir günün slaytlarını süz">
+              <button class="btn btn-secondary btn-sm" id="clearSlideDateFilterBtn" style="display:none;" onclick="clearSlideDateFilter()">Tarihi Temizle</button>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span class="card-sub">Toplu süre:</span>
+              <input type="number" id="bulkDurationInput" class="input" value="15" min="3" max="600" style="width:72px; padding:5px 8px; text-align:center;">
+              <button class="btn btn-secondary btn-sm" onclick="applyDurationToAllSlides()">Tümüne Uygula (sn)</button>
+              <button class="btn btn-secondary btn-sm" onclick="sortSlidesByDate()">Tarihe Göre Sırala</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="notice">
+          <strong>Tarihli Yayın Kuralı:</strong> Tek tarih verilen bir slayt (ör. Ramazan 1. Gün — 01.03.2027) sadece o gün yayınlanır, gece 00:00'da otomatik devre dışı kalır ve sıradaki günün slaytı devreye girer. Aynı tarihe dilediğiniz kadar slayt ekleyebilirsiniz. Sıralamayı değiştirmek için slaytları sürükleyip bırakın veya ok tuşlarını kullanın.
+        </div>
+
+        <div id="slidesContainer" class="slide-list">
+          <div class="card"><p class="card-sub">Slaytlar yükleniyor...</p></div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- 4. YEMEKHANE EKRAN GÖRÜNÜMÜ VE SAATLERİ -->
+      <!-- ================================================================== -->
+      <section id="page-dining-settings" class="page-section">
+        <div class="page-head">
+          <div>
+            <h2>Yemekhane Ekran Görünümü</h2>
+            <p>Ekran yerleşim düzeni, kurum başlığı, kayan yazı ve öğün geçiş saatleri</p>
+          </div>
+          <button class="btn btn-primary" onclick="saveDiningAppearance()">Ayarları Kaydet ve Yayınla</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title" style="margin-bottom:12px;">Yayın Modu ve Düzen</div>
+            <div class="field">
+              <label for="cfgDisplayMode">Ekran Düzeni</label>
+              <select id="cfgDisplayMode" class="select">
+                <option value="fullscreen_slideshow">Tam Ekran Slayt Döngüsü (Haftalık Menü + Slaytlar Tam Ekran)</option>
+                <option value="weekly_table">Bölünmüş Ekran — Haftalık Menü + Yan Slayt</option>
+                <option value="daily">Bölünmüş Ekran — Günlük Öğün + Yan Slayt</option>
+              </select>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="cfgSlideInterval">Varsayılan Slayt Süresi (sn)</label>
+                <input type="number" id="cfgSlideInterval" class="input" value="15" min="5" max="300">
+              </div>
+              <div class="field">
+                <label for="cfgWeeklyFontSize">Menü Tablo Yazı Boyutu (px)</label>
+                <input type="number" id="cfgWeeklyFontSize" class="input" value="15" min="11" max="24">
+              </div>
+            </div>
+            <div class="field">
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:500;">
+                <input type="checkbox" id="cfgShowTicker" checked> Alt kayan duyuru bandını göster
+              </label>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="cfgTicker">Alt Kayan Yazı Metni</label>
+              <input type="text" id="cfgTicker" class="input" placeholder="Afiyet olsun...">
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title" style="margin-bottom:12px;">Kurum Bilgisi ve Öğün Saatleri</div>
+            <div class="field">
+              <label for="cfgInstName">Üst Başlık (Kurum Adı)</label>
+              <input type="text" id="cfgInstName" class="input" placeholder="Kurum Adı">
+            </div>
+            <div class="field">
+              <label>Kurum Logosu</label>
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <img id="cfgLogoPreview" src="" alt="" style="width:42px; height:42px; border-radius:6px; object-fit:contain; border:1px solid var(--border); background:var(--bg-subtle); display:none;">
+                <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                  Logo Yükle
+                  <input type="file" accept="image/*" style="display:none;" onchange="uploadLogoFile(this)">
+                </label>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="clearLogo()">Kaldır</button>
+                <input type="hidden" id="cfgLogoUrl" value="">
+              </div>
+            </div>
+            <div class="grid-3">
+              <div class="field" style="margin-bottom:0;">
+                <label for="cfgBreakfastStart">Kahvaltı Başl.</label>
+                <input type="time" id="cfgBreakfastStart" class="input" value="22:00">
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label for="cfgLunchStart">Öğle Başl.</label>
+                <input type="time" id="cfgLunchStart" class="input" value="10:00">
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label for="cfgDinnerStart">Akşam Başl.</label>
+                <input type="time" id="cfgDinnerStart" class="input" value="15:00">
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- 5. CANLI EKRAN YAYINI (OBS MANTIĞI: PENCERE / BÖLGE SEÇİMİ) -->
+      <!-- ================================================================== -->
+      <section id="page-livestream" class="page-section">
+        <div class="page-head">
+          <div>
+            <h2>Canlı Ekran Yayını</h2>
+            <p>Bilgisayarınızdan bir pencereyi (ör. YouTube canlı yayını) veya fareyle seçtiğiniz belirli bir bölgeyi ekranlara tam ekran ya da slayt döngüsü içinde yayınlayın.</p>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-primary" id="btnPickCaptureSource" onclick="pickScreenCaptureSource()">Pencere / Ekran Seç</button>
+            <button class="btn btn-danger-solid" id="btnStopLiveBroadcast" style="display:none;" onclick="stopLiveBroadcast()">Yayını Durdur</button>
+          </div>
+        </div>
+
+        <div id="liveCaptureHint" class="notice" style="display:none;"></div>
+
+        <div style="display:grid; grid-template-columns: 1.45fr 1fr; gap:20px; align-items:start;">
+          <!-- SOL: CANLI ÖNİZLEME VE FARE İLE BÖLGE KIRPMA SAHNESİ -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">Kaynak Önizleme ve Alan Seçimi</div>
+                <div class="card-sub">Sadece belirli bir bölgeyi (ör. video oynatıcı içi) yayınlamak için görüntü üzerinde fareyle sürükleyerek dikdörtgen çizin.</div>
+              </div>
+              <div style="display:flex; gap:6px;">
+                <button class="btn btn-secondary btn-sm" onclick="resetLiveCropArea()">Tam Pencere</button>
+                <span class="badge" id="liveCropBadge">Tam Görüntü</span>
+              </div>
+            </div>
+
+            <div class="stage-wrap" id="liveStageWrap">
+              <video id="liveSourceVideo" autoplay muted playsinline></video>
+              <div class="crop-overlay" id="liveCropOverlay">
+                <div class="crop-rect" id="liveCropRect"></div>
+              </div>
+              <div id="liveStagePlaceholder" style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#cbd5e1; text-align:center; padding:20px; pointer-events:none;">
+                <strong style="font-size:15px; margin-bottom:6px;">Henüz kaynak seçilmedi</strong>
+                <span style="font-size:12.5px; opacity:0.8;">"Pencere / Ekran Seç" butonuna tıklayarak bilgisayarınızdan bir ekran, pencere veya tarayıcı sekmesi seçin.</span>
+              </div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; gap:10px; flex-wrap:wrap;">
+              <div class="card-sub" id="liveStreamMetrics">Durum: Hazır</div>
+              <div style="display:flex; gap:10px; align-items:center;">
+                <label style="font-size:12px; color:var(--text-muted);">Akıcılık (FPS):</label>
+                <select id="liveFpsSelect" class="select" style="width:110px; padding:4px 8px; font-size:12px;">
+                  <option value="4">4 FPS (Hafif)</option>
+                  <option value="8" selected>8 FPS (Dengeli)</option>
+                  <option value="12">12 FPS (Akıcı)</option>
+                </select>
+                <label style="font-size:12px; color:var(--text-muted);">Kalite:</label>
+                <select id="liveQualitySelect" class="select" style="width:115px; padding:4px 8px; font-size:12px;">
+                  <option value="0.65">Standart</option>
+                  <option value="0.78" selected>Yüksek</option>
+                  <option value="0.90">Çok Yüksek</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- SAĞ: YAYIN AYARLARI VE SLAYT DÖNGÜSÜNE EKLEME -->
+          <div>
+            <div class="card">
+              <div class="card-title" style="margin-bottom:12px;">Yayın Hedefi ve Modu</div>
+              <div class="field">
+                <label for="liveChannelId">Yayın Kanal Kodu</label>
+                <input type="text" id="liveChannelId" class="input" value="canli-1" placeholder="canli-1">
+              </div>
+              <div class="field">
+                <label for="liveChannelTitle">Yayın Başlığı</label>
+                <input type="text" id="liveChannelTitle" class="input" value="Canlı Yayın" placeholder="Örn: YouTube Canlı Yayın">
+              </div>
+              <div class="field">
+                <label for="liveBroadcastMode">Nasıl Yayınlansın?</label>
+                <select id="liveBroadcastMode" class="select" onchange="onLiveModeChange()">
+                  <option value="slide">Slayt Döngüsü İçinde (Seçilen Slayt Süresince Tam Ekran)</option>
+                  <option value="fullscreen">Anında Tam Ekran (Diğer İçeriklerin Üzerine)</option>
+                </select>
+              </div>
+              <div class="field" id="liveTargetScreenGroup" style="display:none;">
+                <label for="liveTargetScreen">Hedef Ekran</label>
+                <select id="liveTargetScreen" class="select">
+                  <option value="ALL">Tüm Ekranlar</option>
+                  <option value="KDYS-DINE-01">Yemekhane Ana Ekranı (KDYS-DINE-01)</option>
+                </select>
+              </div>
+              <div class="field" id="liveSlideDurationGroup">
+                <label for="liveSlideDuration">Slayt Döngüsünde Kalma Süresi (saniye)</label>
+                <input type="number" id="liveSlideDuration" class="input" value="30" min="5" max="3600">
+              </div>
+
+              <div style="display:flex; flex-direction:column; gap:8px; margin-top:14px;">
+                <button class="btn btn-success btn-lg" id="btnStartLiveBroadcast" onclick="startLiveBroadcast()">Canlı Yayını Başlat</button>
+                <button class="btn btn-soft" onclick="addCurrentLiveChannelToSlides()">Bu Kanalı Slayt Takvimine Ekle</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-title" style="margin-bottom:8px;">YouTube / Harici Canlı Yayın Bağlantısı</div>
+              <p class="card-sub" style="margin-bottom:10px;">Bilgisayar açık kalmadan doğrudan bir YouTube canlı yayın linkini slayt döngüsüne eklemek isterseniz:</p>
+              <div class="field">
+                <input type="text" id="youtubeQuickUrl" class="input" placeholder="https://www.youtube.com/watch?v=... veya canlı yayın linki">
+              </div>
+              <div style="display:flex; gap:8px;">
+                <input type="number" id="youtubeQuickDur" class="input" value="45" min="10" max="3600" style="width:90px;" title="Saniye">
+                <button class="btn btn-secondary" style="flex:1;" onclick="addYoutubeLinkAsSlide()">YouTube Yayını Slayt Ekle</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- 6. GÖRSEL DÜZENLEYİCİ -->
+      <!-- ================================================================== -->
+      <section id="page-studio" class="page-section">
+        <div class="page-head">
+          <div>
+            <h2>Görsel Düzenleyici</h2>
+            <p>Harici programa gerek kalmadan görselleri kırpın, döndürün, üzerine başlık ekleyip doğrudan slayt takvimine veya arşive gönderin.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-secondary" onclick="resetStudioCanvas()">Temizle</button>
+            <button class="btn btn-secondary" onclick="downloadStudioImage()">Bilgisayara İndir</button>
+            <button class="btn btn-soft" onclick="saveStudioToMediaCenter()">Arşive Kaydet</button>
+            <button class="btn btn-primary" onclick="publishStudioToSlides()">Slayt Takvimine Ekle</button>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns: 350px 1fr; gap:20px; align-items:start;">
+          <div class="card" style="max-height:76vh; overflow-y:auto;">
+            <div class="field">
+              <label>Boyut / Ekran Oranı</label>
+              <select id="stAspect" class="select" onchange="changeStudioAspect(this.value)">
+                <option value="1920x1080">1920 × 1080 (Yatay Ekran)</option>
+                <option value="1080x1920">1080 × 1920 (Dikey Afiş / Kürsü)</option>
+                <option value="1080x1080">1080 × 1080 (Kare Kart)</option>
+              </select>
+            </div>
+            <div style="display:flex; gap:8px; margin-bottom:14px;">
+              <label class="btn btn-primary btn-sm" style="flex:1; cursor:pointer;">
+                Görsel Seç
+                <input type="file" id="stFileInput" accept="image/*" style="display:none;" onchange="loadStudioImageFromFile(this)">
+              </label>
+              <button class="btn btn-secondary btn-sm" onclick="clearStudioBgImage()">Resmi Kaldır</button>
+            </div>
+
+            <div class="field">
+              <label>Arka Plan Tonu</label>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                <button type="button" class="btn btn-sm btn-secondary" onclick="setStudioBgTheme('teal')">Petrol</button>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="setStudioBgTheme('slate')">Arduvaz</button>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="setStudioBgTheme('warm')">Sıcak Kum</button>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="setStudioBgTheme('forest')">Orman</button>
+                <input type="color" id="stBgColor" value="#1e3a4c" onchange="setStudioBgTheme('custom', this.value)" style="width:32px; height:26px; border:1px solid var(--border); cursor:pointer;">
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Döndürme ve Sığdırma</label>
+              <div style="display:flex; gap:6px; margin-bottom:6px;">
+                <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" onclick="rotateStudioImage(-90)">↺ 90°</button>
+                <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" onclick="rotateStudioImage(90)">↻ 90°</button>
+                <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" onclick="setStudioFitMode('cover')">Doldur</button>
+                <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" onclick="setStudioFitMode('contain')">Sığdır</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Yakınlaştırma (<span id="stZoomLbl">%100</span>)</label>
+              <input type="range" id="stZoom" min="50" max="220" value="100" style="width:100%;" oninput="updateStudioTransform()">
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label>Parlaklık (<span id="stBrightLbl">100%</span>)</label>
+                <input type="range" id="stBright" min="50" max="160" value="100" style="width:100%;" oninput="renderStudioCanvas()">
+              </div>
+              <div class="field">
+                <label>Karartma (<span id="stDimLbl">%15</span>)</label>
+                <input type="range" id="stDim" min="0" max="80" value="15" style="width:100%;" oninput="renderStudioCanvas()">
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Üst Etiket</label>
+              <input type="text" id="stBadgeText" class="input" placeholder="Örn: DUYURU" oninput="renderStudioCanvas()">
+            </div>
+            <div class="field">
+              <label>Ana Başlık</label>
+              <input type="text" id="stTitleText" class="input" placeholder="Görsel üzerine yazılacak başlık" oninput="renderStudioCanvas()">
+            </div>
+            <div class="field">
+              <label>Açıklama Metni</label>
+              <textarea id="stSubText" class="textarea" rows="2" placeholder="Alt açıklama..." oninput="renderStudioCanvas()"></textarea>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label>Başlık Boyutu</label>
+                <input type="number" id="stTitleSize" class="input" value="62" min="24" max="120" oninput="renderStudioCanvas()">
+              </div>
+              <div class="field">
+                <label>Metin Konumu</label>
+                <select id="stTextPos" class="select" onchange="renderStudioCanvas()">
+                  <option value="center">Orta</option>
+                  <option value="top">Üst</option>
+                  <option value="bottom">Alt</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field" style="margin-bottom:0;">
+                <label>Slayt Adı</label>
+                <input type="text" id="stExportTitle" class="input" value="Yeni Afiş">
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label>Süre (sn)</label>
+                <input type="number" id="stExportDuration" class="input" value="15" min="3" max="600">
+              </div>
+            </div>
+          </div>
+
+          <div class="studio-canvas-box">
+            <canvas id="studioCanvas" width="1920" height="1080"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- 7. MEDYA ARŞİVİ -->
+      <!-- ================================================================== -->
+      <section id="page-media" class="page-section">
+        <div class="page-head">
+          <div>
+            <h2>Medya Arşivi</h2>
+            <p>Sunucuya yüklenen resim ve videoları yönetin, tek tıkla slayt takvimine ekleyin veya anlık yayınlayın.</p>
+          </div>
+          <label class="btn btn-primary" style="cursor:pointer;">
+            + Dosya Yükle (Resim / Video)
+            <input type="file" accept="image/*,video/*" multiple style="display:none;" onchange="uploadToMediaCenter(this)">
+          </label>
+        </div>
+
+        <div id="mediaFilesGrid" class="grid-4">
+          <p class="card-sub">Yükleniyor...</p>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- 8. KONFERANS SALONLARI (ÇOKLU SALON, MASA VE KÜRSÜ YÖNETİMİ) -->
+      <!-- ================================================================== -->
+      <section id="page-conference" class="page-section">
+        <div class="page-head">
+          <div>
+            <h2>Konferans Salonları</h2>
+            <p>İstediğiniz kadar salon ekleyin; her salona ayrı dijital kürsü ve dilediğiniz sayıda akıllı masa ekranı tanımlayın.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary" onclick="openCreateHallModal()">+ Yeni Salon Ekle</button>
+            <button class="btn btn-secondary" onclick="publishAllConference()">Tüm Ekranları Yenile</button>
+          </div>
+        </div>
+
+        <!-- Salon Seçim Çubuğu -->
+        <div class="card" style="padding:12px 16px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <div id="conferenceHallsBar" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;"></div>
+            <div id="conferenceHallQuickActions" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+          </div>
+        </div>
+
+        <!-- Seçili Salon Özeti ve Kürsü Kartı -->
+        <div id="selectedHallHeaderCard" class="card" style="display:none;"></div>
+
+        <!-- Seçili Salonun Akıllı Masa Ekranları -->
+        <div id="conferenceDesksGrid" class="grid-3"></div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- 9. EKRANLAR VE MAC EŞLEŞTİRME -->
+      <!-- ================================================================== -->
+      <section id="page-screens" class="page-section">
+        <div class="page-head">
+          <div>
+            <h2>Ekranlar ve MAC Eşleştirme</h2>
+            <p>Ağda otomatik keşfedilen Windows, Pardus, Android ve Google TV cihazlarını MAC adresleriyle eşleştirin.</p>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-secondary" onclick="loadPendingDevices(); loadScreensList();">Yenile</button>
+            <button class="btn btn-primary" onclick="openPairModalManual()">+ Yeni Ekran / MAC Ekle</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Onay Bekleyen Yeni Cihazlar</div>
+            <span class="badge badge-primary" id="pendingCountBadge">0 Cihaz</span>
+          </div>
+          <div id="pendingScreensList" style="display:flex; flex-direction:column; gap:8px;">
+            <p class="card-sub">Şu anda eşleştirme bekleyen yeni cihaz yok.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Kayıtlı Ekranlar</div>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Cihaz Kodu</th>
+                  <th>Ekran Adı</th>
+                  <th>MAC Adresi</th>
+                  <th>Tür</th>
+                  <th>Durum</th>
+                  <th style="text-align:right;">İşlemler</th>
+                </tr>
+              </thead>
+              <tbody id="screensTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- 10. CANLI ÖNİZLEME -->
+      <!-- ================================================================== -->
+      <section id="page-preview" class="page-section">
+        <div class="page-head">
+          <div>
+            <h2>Canlı Ekran Önizleme</h2>
+            <p>İzlemek istediğiniz ekranı başlatarak canlı akışı kontrol edebilirsiniz.</p>
+          </div>
+          <button class="btn btn-secondary" onclick="stopAllPreviews()">Tüm Önizlemeleri Kapat</button>
+        </div>
+        <div id="previewGridContainer" class="grid-2"></div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- 11. AYARLAR VE HESAP -->
+      <!-- ================================================================== -->
+      <section id="page-settings" class="page-section">
+        <div class="page-head">
+          <div>
+            <h2>Ayarlar ve Hesap</h2>
+            <p>Panel görünüm tercihi, şifre güncelleme ve sistem bilgisi</p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title" style="margin-bottom:12px;">Panel Teması</div>
+            <p class="card-sub" style="margin-bottom:12px;">Göz yormayan ferah açık tema veya koyu tema arasında geçiş yapabilirsiniz.</p>
+            <div style="display:flex; gap:10px;">
+              <button class="btn btn-secondary" onclick="applyTheme('light')">Ferah Açık Tema (Önerilen)</button>
+              <button class="btn btn-secondary" onclick="applyTheme('dark')">Koyu Tema</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title" style="margin-bottom:12px;">Şifre Değiştir</div>
+            <div class="field">
+              <label for="curPassInput">Mevcut Şifre</label>
+              <input type="password" id="curPassInput" class="input">
+            </div>
+            <div class="field">
+              <label for="newPassInput">Yeni Şifre (en az 6 karakter)</label>
+              <input type="password" id="newPassInput" class="input">
+            </div>
+            <button class="btn btn-primary" onclick="submitPasswordChange()">Şifreyi Güncelle</button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ================================================================== -->
+  <!-- MODALLAR -->
+  <!-- ================================================================== -->
+
+  <!-- 1. Toplu Slayt Ekleme ve Günlere Dağıtma Modalı -->
+  <div id="bulkSlideModal" class="modal-backdrop">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>Slayt Ekle / Günlere Otomatik Dağıt</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('bulkSlideModal')">Kapat</button>
+      </div>
+
+      <div class="field">
+        <label>Görsel veya Video Dosyaları (Sınırsız sayıda seçebilirsiniz — ör. 30 günlük Ramazan afişi)</label>
+        <input type="file" id="bulkSlideFilesInput" class="input" accept="image/*,video/*" multiple>
+        <p class="help-text">Dosyalar sayısal sıraya göre (1, 2, ..., 10, ..., 30) otomatik sıralanır.</p>
+      </div>
+
+      <div class="field">
+        <label for="bulkScheduleStrategy">Tarih Atama Şekli</label>
+        <select id="bulkScheduleStrategy" class="select" onchange="toggleBulkDateFields()">
+          <option value="sequential">Her dosyayı sırayla bir sonraki güne ata (1. gün, 2. gün, 3. gün...)</option>
+          <option value="same_date">Tümünü aynı tarihe ekle (bir günde birden fazla slayt)</option>
+          <option value="date_range">Belirli tarih aralığında her gün yayınla</option>
+          <option value="always">Tarih sınırı olmadan her gün yayınla</option>
+        </select>
+      </div>
+
+      <div class="grid-2" id="bulkDateFieldsRow">
+        <div class="field">
+          <label for="bulkStartDate">Başlangıç Tarihi</label>
+          <input type="date" id="bulkStartDate" class="input">
+        </div>
+        <div class="field" id="bulkEndDateField" style="display:none;">
+          <label for="bulkEndDate">Bitiş Tarihi</label>
+          <input type="date" id="bulkEndDate" class="input">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="bulkSlideDuration">Varsayılan Süre (saniye)</label>
+          <input type="number" id="bulkSlideDuration" class="input" value="15" min="3" max="600">
+        </div>
+        <div class="field">
+          <label for="bulkTitlePrefix">Başlık Ön Eki (İsteğe bağlı)</label>
+          <input type="text" id="bulkTitlePrefix" class="input" placeholder="Örn: Ramazan">
+        </div>
+      </div>
+
+      <div id="bulkUploadProgress" class="help-text" style="font-weight:600; color:var(--primary);"></div>
+
+      <div class="modal-foot">
+        <button class="btn btn-secondary" onclick="closeModal('bulkSlideModal')">İptal</button>
+        <button class="btn btn-primary" id="bulkUploadSubmitBtn" onclick="submitBulkSlides()">Yükle ve Takvime Ekle</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Canlı Yayın Slaytı Ekleme Modalı -->
+  <div id="liveSlideModal" class="modal-backdrop">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>Canlı Yayın Slaytı Ekle</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('liveSlideModal')">Kapat</button>
+      </div>
+      <div class="field">
+        <label for="lsTitle">Slayt Başlığı</label>
+        <input type="text" id="lsTitle" class="input" value="Canlı Ekran Yayını">
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="lsChannelId">Canlı Yayın Kanal Kodu</label>
+          <input type="text" id="lsChannelId" class="input" value="canli-1">
+        </div>
+        <div class="field">
+          <label for="lsDuration">Döngüde Kalma Süresi (sn)</label>
+          <input type="number" id="lsDuration" class="input" value="30" min="5" max="3600">
+        </div>
+      </div>
+      <div class="field">
+        <label for="lsDate">Tarih (Boş bırakılırsa her gün döngüde yer alır)</label>
+        <input type="date" id="lsDate" class="input">
+      </div>
+      <p class="help-text">Yayın aktif değilse ekran bu slaytı otomatik atlar, siyah ekran oluşmaz.</p>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" onclick="closeModal('liveSlideModal')">İptal</button>
+        <button class="btn btn-primary" onclick="submitLiveSlideModal()">Slayt Listesine Ekle</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Web / Embed Slayt Ekleme Modalı -->
+  <div id="embedSlideModal" class="modal-backdrop">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>Web Sayfası / Embed Slayt Ekle</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('embedSlideModal')">Kapat</button>
+      </div>
+      <div class="field">
+        <label for="embTitle">Başlık</label>
+        <input type="text" id="embTitle" class="input" placeholder="Örn: Canlı Yayın / Kurum Duyurusu">
+      </div>
+      <div class="field">
+        <label for="embCode">Web Adresi (URL) veya iframe Kodu</label>
+        <textarea id="embCode" class="textarea" rows="3" placeholder="https://... veya <iframe src=&quot;...&quot;></iframe>"></textarea>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="embDuration">Gösterim Süresi (sn)</label>
+          <input type="number" id="embDuration" class="input" value="25" min="5" max="3600">
+        </div>
+        <div class="field">
+          <label for="embDate">Tarih (İsteğe bağlı)</label>
+          <input type="date" id="embDate" class="input">
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" onclick="closeModal('embedSlideModal')">İptal</button>
+        <button class="btn btn-primary" onclick="submitEmbedSlideModal()">Ekle</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Haftayı Başka Haftaya Kopyalama Modalı -->
+  <div id="copyWeekModal" class="modal-backdrop">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>Haftalık Menüyü Başka Haftaya Kopyala</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('copyWeekModal')">Kapat</button>
+      </div>
+      <div class="field">
+        <label for="copySrcMonday">Kaynak Haftadan Bir Gün (Pazartesi otomatik hizalanır)</label>
+        <input type="date" id="copySrcMonday" class="input">
+      </div>
+      <div class="field">
+        <label for="copyDstMonday">Hedef Haftadan Bir Gün (İstediğiniz kadar ileri tarih seçebilirsiniz)</label>
+        <input type="date" id="copyDstMonday" class="input">
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" onclick="closeModal('copyWeekModal')">İptal</button>
+        <button class="btn btn-primary" onclick="submitCopyWeek()">Haftayı Kopyala</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Görselden Okunan Haftalık Menü İnceleme Modalı (Sınırsız Hafta Seçimi) -->
+  <div id="aiWeeklyReviewModal" class="modal-backdrop">
+    <div class="modal-panel wide">
+      <div class="modal-head">
+        <h3>Görselden Okunan Haftalık Menü</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('aiWeeklyReviewModal')">Kapat</button>
+      </div>
+      <div class="notice" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+        <div>
+          <strong>Hangi Haftaya Kaydedilsin?</strong>
+          <div class="card-sub">Herhangi bir haftanın Pazartesi gününü seçebilirsiniz (hafta sınırı yoktur).</div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <input type="date" id="aiTargetMondayInput" class="input" style="width:160px;" onchange="applyAiTargetMonday(this.value)">
+          <button class="btn btn-secondary btn-sm" onclick="shiftAiTargetMonday(-7)">-1 Hafta</button>
+          <button class="btn btn-secondary btn-sm" onclick="shiftAiTargetMonday(7)">+1 Hafta</button>
+        </div>
+      </div>
+      <div id="aiReviewTableContainer" class="table-wrap" style="max-height:50vh; overflow-y:auto;"></div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" onclick="closeModal('aiWeeklyReviewModal')">İptal</button>
+        <button class="btn btn-primary" id="aiSaveWeekBtn" onclick="saveAiWeeklyMenuToSystem()">Haftayı Sisteme Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Ekran Eşleştirme / MAC Modalı -->
+  <div id="pairModal" class="modal-backdrop">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>Ekran Eşleştirme ve MAC Tanımlama</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('pairModal')">Kapat</button>
+      </div>
+      <div class="field">
+        <label for="pairQuickPreset">Hazır Ekran Rolü</label>
+        <select id="pairQuickPreset" class="select" onchange="applyPairPreset(this.value)">
+          <option value="KDYS-DINE-01">Yemekhane Ana Ekranı (KDYS-DINE-01)</option>
+          <option value="KDYS-CONF-DESK-01">Konferans Masa 1 (KDYS-CONF-DESK-01)</option>
+          <option value="KDYS-CONF-DESK-02">Konferans Masa 2 (KDYS-CONF-DESK-02)</option>
+          <option value="KDYS-CONF-DESK-03">Konferans Masa 3 (KDYS-CONF-DESK-03)</option>
+          <option value="KDYS-CONF-DESK-04">Konferans Masa 4 (KDYS-CONF-DESK-04)</option>
+          <option value="KDYS-CONF-DESK-05">Konferans Masa 5 (KDYS-CONF-DESK-05)</option>
+          <option value="KDYS-CONF-LECTERN">Dikey Kürsü Ekranı (KDYS-CONF-LECTERN)</option>
+          <option value="CUSTOM">Yeni Özel Ekran</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="pairMac">Cihaz MAC Adresi</label>
+        <input type="text" id="pairMac" class="input" placeholder="Örn: E4:5F:01:2A:8B:C9" style="font-family:monospace;">
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="pairDeviceCode">Cihaz Kodu</label>
+          <input type="text" id="pairDeviceCode" class="input" required>
+        </div>
+        <div class="field">
+          <label for="pairName">Ekran Adı</label>
+          <input type="text" id="pairName" class="input" required>
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="field">
+          <label for="pairType">Ekran Türü</label>
+          <select id="pairType" class="select">
+            <option value="DiningHall">Yemekhane</option>
+            <option value="General">Genel Yayın</option>
+            <option value="ConferenceDesk">Konferans Masa</option>
+            <option value="ConferenceLectern">Kürsü</option>
+            <option value="Corridor">Koridor</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="pairOrientation">Yönelim</label>
+          <select id="pairOrientation" class="select">
+            <option value="Horizontal">Yatay (16:9)</option>
+            <option value="Vertical">Dikey (9:16)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="pairGroupName">Grup</label>
+          <input type="text" id="pairGroupName" class="input" value="Genel">
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" onclick="closeModal('pairModal')">İptal</button>
+        <button class="btn btn-primary" onclick="submitPairScreen()">Eşleştir ve Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. Anlık Zorunlu Yayın Modalı -->
+  <div id="broadcastModal" class="modal-backdrop">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>Ekranlarda Anında Yayınla</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('broadcastModal')">Kapat</button>
+      </div>
+      <div id="broadcastPreviewBox" style="height:140px; background:var(--bg-subtle); border-radius:8px; margin-bottom:14px; display:flex; align-items:center; justify-content:center; overflow:hidden;"></div>
+      <input type="hidden" id="bcastMediaUrl">
+      <input type="hidden" id="bcastMediaType">
+      <div class="grid-2">
+        <div class="field">
+          <label for="bcastTarget">Hedef Ekran</label>
+          <select id="bcastTarget" class="select">
+            <option value="ALL">Tüm Ekranlar</option>
+            <option value="KDYS-DINE-01">Yemekhane Ana Ekranı</option>
+            <option value="KDYS-CONF-DESK-01">Konferans Masa 1</option>
+            <option value="KDYS-CONF-DESK-02">Konferans Masa 2</option>
+            <option value="KDYS-CONF-DESK-03">Konferans Masa 3</option>
+            <option value="KDYS-CONF-DESK-04">Konferans Masa 4</option>
+            <option value="KDYS-CONF-DESK-05">Konferans Masa 5</option>
+            <option value="KDYS-CONF-LECTERN">Kürsü Ekranı</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="bcastDuration">Yayın Süresi (dk — 0 = Süresiz)</label>
+          <input type="number" id="bcastDuration" class="input" value="15" min="0" max="1440">
+        </div>
+      </div>
+      <div class="field">
+        <label for="bcastTitle">Başlık</label>
+        <input type="text" id="bcastTitle" class="input" value="Kurumsal Duyuru">
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" onclick="closeModal('broadcastModal')">İptal</button>
+        <button class="btn btn-primary" onclick="submitBroadcastOverride()">Yayınla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. Konferans Masa Düzenleme Modalı -->
+  <div id="deskModal" class="modal-backdrop">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 id="deskModalTitle">Masa Düzenle</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('deskModal')">Kapat</button>
+      </div>
+      <input type="hidden" id="modalDeskNum" value="1">
+      <div class="field">
+        <label for="modalDeskMode">Gösterim Türü</label>
+        <select id="modalDeskMode" class="select" onchange="toggleDeskModalFields()">
+          <option value="speaker">Konuşmacı Bilgisi</option>
+          <option value="image">Görsel / Afiş</option>
+          <option value="video">Video</option>
+          <option value="logo">Kurum Logosu</option>
+        </select>
+      </div>
+      <div id="modalSpeakerFields">
+        <div class="field">
+          <label for="modalSpeakerName">Konuşmacı Adı Soyadı</label>
+          <input type="text" id="modalSpeakerName" class="input">
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="modalSpeakerTitle">Unvan</label>
+            <input type="text" id="modalSpeakerTitle" class="input">
+          </div>
+          <div class="field">
+            <label for="modalSpeakerInst">Kurum / Birim</label>
+            <input type="text" id="modalSpeakerInst" class="input">
+          </div>
+        </div>
+      </div>
+      <div id="modalMediaFields" style="display:none;">
+        <div class="field">
+          <label for="modalMediaUrl">Medya URL veya Dosya</label>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="modalMediaUrl" class="input">
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+              Yükle
+              <input type="file" accept="image/*,video/*" style="display:none;" onchange="uploadDeskModalFile(this)">
+            </label>
+          </div>
+        </div>
+        <div class="field">
+          <label for="modalCustomText">Alt Metin (İsteğe bağlı)</label>
+          <input type="text" id="modalCustomText" class="input">
+        </div>
+      </div>
+      <div class="field">
+        <label for="modalScaleSlider">Yazı Ölçeği (<span id="modalScaleLabel">%100</span>)</label>
+        <input type="range" id="modalScaleSlider" min="70" max="150" value="100" style="width:100%;" oninput="document.getElementById('modalScaleLabel').innerText='%'+this.value">
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" onclick="closeModal('deskModal')">İptal</button>
+        <button class="btn btn-primary" onclick="saveDeskModalChanges()">Masaya Gönder</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. Kürsü Düzenleme Modalı -->
+  <div id="lecternModal" class="modal-backdrop">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>Dikey Kürsü Ekranı</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('lecternModal')">Kapat</button>
+      </div>
+      <div class="field">
+        <label for="lecMode">Kürsü Modu</label>
+        <select id="lecMode" class="select">
+          <option value="InstitutionLogo">Kurum Logosu</option>
+          <option value="SpeakerInfo">Konuşmacı Bilgisi</option>
+          <option value="CountdownTimer">Geri Sayım Sayacı</option>
+          <option value="CustomMessage">Özel Duyuru</option>
+        </select>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="lecSpeakerName">Konuşmacı</label>
+          <input type="text" id="lecSpeakerName" class="input">
+        </div>
+        <div class="field">
+          <label for="lecSpeakerTitle">Unvan</label>
+          <input type="text" id="lecSpeakerTitle" class="input">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="lecMinutes">Sayaç Süresi (dk)</label>
+          <input type="number" id="lecMinutes" class="input" value="15" min="1" max="180">
+        </div>
+        <div class="field">
+          <label for="lecCustomTitle">Özel Başlık / Mesaj</label>
+          <input type="text" id="lecCustomTitle" class="input">
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" onclick="closeModal('lecternModal')">İptal</button>
+        <button class="btn btn-primary" onclick="saveLecternChanges()">Kürsüye Gönder</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 10. Yeni Konferans Salonu Ekleme Modalı -->
+  <div id="createHallModal" class="modal-backdrop">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>Yeni Konferans Salonu Ekle</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('createHallModal')">Kapat</button>
+      </div>
+      <div class="field">
+        <label for="newHallName">Salon Adı</label>
+        <input type="text" id="newHallName" class="input" placeholder="Örn: 2. Konferans Salonu">
+      </div>
+      <div class="field">
+        <label for="newHallTitle">Varsayılan Etkinlik / Oturum Başlığı</label>
+        <input type="text" id="newHallTitle" class="input" placeholder="Örn: Kurumsal Toplantı ve Seminer">
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="newHallDeskCount">Başlangıç Masa Ekranı Sayısı</label>
+          <input type="number" id="newHallDeskCount" class="input" value="5" min="0" max="30">
+        </div>
+        <div class="field">
+          <label for="newHallCode">Kısa Kod (İsteğe bağlı)</label>
+          <input type="text" id="newHallCode" class="input" placeholder="Otomatik (SALON2)">
+        </div>
+      </div>
+      <div class="field">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:500;">
+          <input type="checkbox" id="newHallHasLectern" checked> Bu salona Dijital Kürsü Ekranı ekle
+        </label>
+      </div>
+      <p class="help-text">Salon eklendikten sonra dilediğiniz zaman yeni masa veya kürsü ekleyip çıkarabilirsiniz.</p>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" onclick="closeModal('createHallModal')">İptal</button>
+        <button class="btn btn-primary" onclick="submitCreateHall()">Salonu Oluştur</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BİLDİRİM KUTUSU -->
+  <div id="toastStack" class="toast-stack"></div>
+
+  <!-- SİGNALR VE MODÜLER PANEL KODLARI -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/dining.js"></script>
+  <script src="js/slides.js"></script>
+  <script src="js/livestream.js"></script>
+  <script src="js/studio.js"></script>
+  <script src="js/conference_screens.js"></script>
+</body>
+</html>

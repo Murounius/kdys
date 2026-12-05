@@ -1,0 +1,72 @@
+services:
+  # ============================================================================
+  # 1. PostgreSQL 16 Veritabanı
+  # ============================================================================
+  kdys-postgres:
+    image: postgres:16-alpine
+    container_name: kdys-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kdys_db
+      POSTGRES_USER: kdys_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-KdysSecurePassword2026!}
+      TZ: Europe/Istanbul
+    volumes:
+      - /var/kdys/db/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kdys_user -d kdys_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - kdys-net
+
+  # ============================================================================
+  # 2. KDYS Backend (ASP.NET Core Web API + SignalR)
+  # ============================================================================
+  kdys-backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: kdys-backend
+    restart: unless-stopped
+    depends_on:
+      kdys-postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "5000"
+      ASPNETCORE_URLS: "http://+:5000"
+      ConnectionStrings__DefaultConnection: "Host=kdys-postgres;Port=5432;Database=kdys_db;Username=kdys_user;Password=${DB_PASSWORD:-KdysSecurePassword2026!}"
+      Jwt__SecretKey: ${JWT_SECRET:-YourSuperSecretJwtKeyForKdys2026Minimum32Chars}
+      Jwt__Issuer: "KDYS-Server"
+      Jwt__Audience: "KDYS-Clients"
+      Storage__BasePath: "/var/kdys/media"
+      TZ: Europe/Istanbul
+    volumes:
+      - /var/kdys/media:/var/kdys/media
+      - /var/kdys/logs:/app/logs
+    networks:
+      - kdys-net
+
+  # ============================================================================
+  # 3. Nginx Ters Proxy (Yönetim Paneli, Web Player & SignalR WebSocket)
+  # ============================================================================
+  kdys-nginx:
+    image: nginx:alpine
+    container_name: kdys-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - /var/kdys/media:/var/kdys/media:ro
+      - ../frontend:/usr/share/nginx/html:ro
+    depends_on:
+      - kdys-backend
+    networks:
+      - kdys-net
+
+networks:
+  kdys-net:
+    driver: bridge

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>KDYS Masaüstü — Başlatıcı</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', -apple-system, sans-serif;
+      background: #f4f6f8;
+      color: #1d242b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .box {
+      width: 100%;
+      max-width: 500px;
+      background: #ffffff;
+      border: 1px solid #dde2e9;
+      border-radius: 14px;
+      padding: 28px 30px;
+      box-shadow: 0 6px 20px rgba(24, 34, 46, 0.07);
+    }
+    .head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .mark { width: 42px; height: 42px; border-radius: 10px; background: #1f6e6c; color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+    h1 { font-size: 18px; }
+    .sub { font-size: 12.5px; color: #697787; }
+    .field { margin-bottom: 14px; }
+    label { display: block; font-size: 12.5px; font-weight: 600; color: #43505e; margin-bottom: 5px; }
+    input, select {
+      width: 100%; padding: 9px 11px; border: 1px solid #c8d0dc; border-radius: 7px; font-size: 13.5px; outline: none;
+    }
+    input:focus, select:focus { border-color: #1f6e6c; }
+    .row { display: flex; gap: 8px; }
+    .btn {
+      padding: 10px 14px; border: 1px solid transparent; border-radius: 7px; font-size: 13.5px; font-weight: 600; cursor: pointer;
+    }
+    .btn-primary { background: #1f6e6c; color: #fff; flex: 1; }
+    .btn-primary:hover { background: #175755; }
+    .btn-secondary { background: #fff; border-color: #c8d0dc; color: #1d242b; }
+    .btn-secondary:hover { background: #eef1f5; }
+    .meta {
+      background: #eef1f5; border-radius: 8px; padding: 10px 12px; font-size: 12px; color: #43505e; margin-bottom: 16px;
+      display: flex; justify-content: space-between;
+    }
+    .auto-bar { font-size: 12px; color: #1f6e6c; font-weight: 600; margin-top: 12px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="head">
+      <div class="mark">KD</div>
+      <div>
+        <h1>KDYS Masaüstü Uygulaması</h1>
+        <div class="sub">Tam ekran veya pencere modunda doğrudan çalışır</div>
+      </div>
+    </div>
+
+    <div class="meta">
+      <span>Donanım MAC: <strong id="macLbl" style="font-family:monospace;">Okunuyor...</strong></span>
+      <span id="scanLbl">Sunucu aranıyor...</span>
+    </div>
+
+    <div class="field">
+      <label for="serverIp">Sunucu IP Adresi</label>
+      <div class="row">
+        <input type="text" id="serverIp" value="10.100.1.49">
+        <button class="btn btn-secondary" onclick="scanNow()">Ağda Bul</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="appMode">Uygulama Modu</label>
+      <select id="appMode" onchange="onModeUiChange()">
+        <option value="player">Yayın Ekranı (Televizyon / Yemekhane / Konferans)</option>
+        <option value="admin">Yönetim Paneli (Menü, Slayt ve Canlı Ekran Yayını)</option>
+      </select>
+    </div>
+
+    <div class="field" id="connModeField">
+      <label for="connectionMode">Ekran Bağlantı Yöntemi</label>
+      <select id="connectionMode">
+        <option value="AUTO_MAC">Otomatik MAC Eşleştirme (IP değişiminden etkilenmez)</option>
+        <option value="FIXED_DEVICE">Acil Durum Sabit Yemekhane Kodu (KDYS-DINE-01)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="windowMode">Pencere Düzeni (Açıldıktan sonra F11 ile değiştirilebilir)</label>
+      <select id="windowMode">
+        <option value="fullscreen">Tam Ekran Modu</option>
+        <option value="windowed">Pencere Modu</option>
+      </select>
+    </div>
+
+    <div class="row" style="margin-top:18px;">
+      <button class="btn btn-primary" onclick="launchApp()">Uygulamayı Başlat</button>
+    </div>
+    <div class="auto-bar" id="autoCountdown"></div>
+  </div>
+
+  <script>
+    let autoTimer = null;
+
+    function onModeUiChange() {
+      const m = document.getElementById('appMode').value;
+      document.getElementById('connModeField').style.display = m === 'player' ? 'block' : 'none';
+      if (m === 'admin') document.getElementById('windowMode').value = 'windowed';
+    }
+
+    async function init() {
+      const info = await window.kdysDesktop.getInfo();
+      document.getElementById('macLbl').textContent = info.mac;
+      document.getElementById('serverIp').value = info.config.serverIp || '10.100.1.49';
+      document.getElementById('appMode').value = info.config.appMode || 'player';
+      document.getElementById('connectionMode').value = info.config.connectionMode || 'AUTO_MAC';
+      document.getElementById('windowMode').value = info.config.windowMode || 'fullscreen';
+      onModeUiChange();
+
+      window.kdysDesktop.onServerReady((data) => {
+        document.getElementById('serverIp').value = data.serverIp;
+        document.getElementById('macLbl').textContent = data.mac;
+        document.getElementById('scanLbl').textContent = 'Sunucu bulundu';
+
+        // 5 saniye içinde kullanıcı müdahale etmezse kayıtlı ayarlarla otomatik aç
+        let left = 5;
+        const bar = document.getElementById('autoCountdown');
+        bar.textContent = `${left} saniye içinde otomatik açılacak... (Durdurmak için bir alana tıklayın)`;
+        autoTimer = setInterval(() => {
+          left--;
+          if (left <= 0) {
+            clearInterval(autoTimer);
+            launchApp();
+          } else {
+            bar.textContent = `${left} saniye içinde otomatik açılacak...`;
+          }
+        }, 1000);
+      });
+    }
+
+    document.addEventListener('click', () => {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        document.getElementById('autoCountdown').textContent = '';
+      }
+    });
+
+    async function scanNow() {
+      document.getElementById('scanLbl').textContent = 'Ağ taranıyor...';
+      const res = await window.kdysDesktop.discoverIp();
+      document.getElementById('serverIp').value = res.serverIp;
+      document.getElementById('scanLbl').textContent = 'Bulundu: ' + res.serverIp;
+    }
+
+    function launchApp() {
+      if (autoTimer) clearInterval(autoTimer);
+      window.kdysDesktop.launchTarget({
+        serverIp: document.getElementById('serverIp').value.trim() || '10.100.1.49',
+        appMode: document.getElementById('appMode').value,
+        connectionMode: document.getElementById('connectionMode').value,
+        windowMode: document.getElementById('windowMode').value
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>

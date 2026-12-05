@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google TV / Android TV Ana Ekran Afişi (320x180dp) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:fillColor="#1F6E6C" android:pathData="M0,0h320v180h-320z"/>
+    <path android:fillColor="#175755" android:pathData="M0,120h320v60h-320z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M44,44h96c4.4,0 8,3.6 8,8v56c0,4.4 -3.6,8 -8,8h-96c-4.4,0 -8,-3.6 -8,-8v-56c0,-4.4 3.6,-8 8,-8z"/>
+    <path android:fillColor="#1F6E6C" android:pathData="M52,52h80v48h-80z"/>
+    <path android:fillColor="#E5A93C" android:pathData="M74,122h36v6h-36z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M174,64h106v14h-106z"/>
+    <path android:fillColor="#D9ECEB" android:pathData="M174,90h82v10h-82z"/>
+</vector>
