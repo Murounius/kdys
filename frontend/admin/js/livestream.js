@@ -1,39 +1,39 @@
-// KDYS Yönetim Paneli — Canlı Ekran / Pencere / Bölge Yayını (OBS Mantığı)
-// Bilgisayardan seçilen pencereyi, ekranı veya fare ile kırpılan belirli bir dikdörtgen bölgeyi
-// doğrudan ekranlara tam ekran olarak veya slayt döngüsü içinde N. slayt olarak yayınlar.
+// KDYS Yönetim Paneli — Canlı Ekran / Pencere / Bölge Yayını (OBS Mantığı — Arka Planda Donmayan 25-30 FPS WebRTC + Hızlı Yedek)
 
 const LiveCapture = {
   stream: null,
   isBroadcasting: false,
-  timer: null,
+  drawTimer: null,
+  fallbackTimer: null,
   sendingFrame: false,
   sentFrames: 0,
   crop: null, // { x, y, w, h } 0..1 normalize koordinatlar
   isDragging: false,
   dragStart: null,
-  hiddenCanvas: document.createElement('canvas')
+  hiddenCanvas: document.createElement('canvas'),
+  canvasStream: null,
+  activeStreamId: 'canli-1',
+  hubConn: null,
+  peers: {} // viewerConnectionId -> RTCPeerConnection
 };
 
 function refreshLiveStreamPage() {
   const hint = document.getElementById('liveCaptureHint');
-  if (!hint) return;
-  const isElectron = !!(window.kdysDesktop && window.kdysDesktop.isDesktopApp);
-  const canUseDisplayMedia = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+  if (hint) {
+    const isElectron = !!(window.kdysDesktop && window.kdysDesktop.isDesktopApp);
+    const canUseDisplayMedia = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
 
-  if (!isElectron && !canUseDisplayMedia) {
-    hint.style.display = 'block';
-    hint.className = 'notice warn';
-    hint.innerHTML = `
-      <strong>Bilgi:</strong> Güvenli olmayan yerel ağ adreslerinde (<code>http://</code>) tarayıcılar ekran paylaşımını kısıtlayabilir.
-      Ekran veya pencere yakalama özelliğini kısıtsız kullanmak için <strong>KDYS Masaüstü Uygulamasını</strong> kullanabilir
-      veya Chrome adres çubuğuna <code>chrome://flags/#unsafely-treat-insecure-origin-as-secure</code> yazıp
-      <code>${escapeHtml(window.location.origin)}</code> adresini ekleyebilirsiniz.
-    `;
-  } else {
-    hint.style.display = 'none';
+    if (!isElectron && !canUseDisplayMedia) {
+      hint.style.display = 'block';
+      hint.className = 'notice warn';
+      hint.innerHTML = '<strong>Bilgi:</strong> Yerel HTTP bağlantısında tarayıcı ekran paylaşımını kısıtlayabilir. Sorunsuz pencere/ekran yayını için <strong>KDYS Masaüstü Uygulamasını</strong> kullanın.';
+    } else {
+      hint.style.display = 'block';
+      hint.className = 'notice';
+      hint.innerHTML = '<strong>İpucu:</strong> Paylaştığınız pencereyi simge durumuna küçültmeyin (Windows küçültülen pencerede siyah ekran verir). En akıcı sonuç için <strong>Ekran 1 (Monitör)</strong> seçip fareyle sadece video alanını kırpabilirsiniz.';
+    }
   }
 
-  // Hedef ekran dropdown'ını kayıtlı ekranlarla doldur
   const sel = document.getElementById('liveTargetScreen');
   if (sel && AppState.screens && AppState.screens.length > 0) {
     const cur = sel.value;
@@ -41,6 +41,35 @@ function refreshLiveStreamPage() {
       AppState.screens.map(s => `<option value="${escapeHtml(s.deviceCode)}">${escapeHtml(s.name)} (${escapeHtml(s.deviceCode)})</option>`).join('');
     if (cur) sel.value = cur;
   }
+
+  renderYoutubeQuickList();
+}
+
+function renderYoutubeQuickList() {
+  const box = document.getElementById('youtubeSlidesQuickList');
+  if (!box) return;
+  const list = (AppState.slides || []).filter(s => s.type === 'embed' || s.type === 'livestream');
+  if (list.length === 0) {
+    box.innerHTML = '<div class="card-sub" style="font-size:12px;">Henüz ekli YouTube / Canlı yayın slaytı yok.</div>';
+    return;
+  }
+  box.innerHTML = `
+    <div style="font-size:12px; font-weight:600; color:var(--text-secondary); margin-top:4px; border-top:1px solid var(--border); padding-top:10px;">
+      Ekli Canlı / YouTube Slaytları (${list.length})
+    </div>
+    ${list.map(s => `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border:1px solid var(--border); border-radius:6px; background:${s.isActive === false ? 'var(--bg-subtle)' : 'var(--bg-card)'};">
+        <div style="min-width:0;">
+          <div style="font-weight:600; font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(s.title)}</div>
+          <div class="card-sub" style="font-size:11.5px;">${s.durationSeconds || 30} sn • ${s.isActive === false ? 'Devre Dışı (Pasif)' : 'Yayında'}</div>
+        </div>
+        <div style="display:flex; gap:5px; flex-shrink:0;">
+          <button class="btn btn-secondary btn-sm" onclick="toggleSlideActive('${s.id}')">${s.isActive === false ? 'Aktif Et' : 'Pasif Yap'}</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteSlide('${s.id}')">Kaldır</button>
+        </div>
+      </div>
+    `).join('')}
+  `;
 }
 
 function onLiveModeChange() {
@@ -54,10 +83,13 @@ async function pickScreenCaptureSource() {
   try {
     let mediaStream = null;
 
-    // Electron Masaüstü Uygulaması içindeyse (HTTPS gerektirmez!)
     if (window.kdysDesktop && typeof window.kdysDesktop.pickDesktopSource === 'function') {
       const sourceId = await window.kdysDesktop.pickDesktopSource();
       if (!sourceId) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Ekran yakalama izinleri için uygulamayı kapatıp tekrar açın.', 'error');
+        return;
+      }
       mediaStream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: {
@@ -66,13 +98,13 @@ async function pickScreenCaptureSource() {
             chromeMediaSourceId: sourceId,
             maxWidth: 1920,
             maxHeight: 1080,
-            maxFrameRate: 15
+            maxFrameRate: 30
           }
         }
       });
     } else if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
       mediaStream = await navigator.mediaDevices.getDisplayMedia({
-        video: { cursor: 'never', frameRate: { ideal: 15, max: 20 } },
+        video: { cursor: 'never', frameRate: { ideal: 30, max: 30 } },
         audio: false
       });
     } else {
@@ -92,9 +124,8 @@ async function pickScreenCaptureSource() {
     await videoEl.play();
 
     document.getElementById('liveStagePlaceholder').style.display = 'none';
-    document.getElementById('liveStreamMetrics').textContent = 'Kaynak hazır. İsterseniz fareyle kırpma alanı çizin, ardından yayını başlatın.';
+    document.getElementById('liveStreamMetrics').textContent = 'Kaynak hazır (30 FPS). İsterseniz fareyle kırpma alanı çizin, ardından yayını başlatın.';
 
-    // Kullanıcı işletim sistemi çubuğundan paylaşımı durdurursa
     mediaStream.getVideoTracks()[0].addEventListener('ended', () => {
       if (LiveCapture.isBroadcasting) stopLiveBroadcast();
       document.getElementById('liveStagePlaceholder').style.display = 'flex';
@@ -167,7 +198,200 @@ function updateCropVisual() {
   }
 }
 
-// 3. Canlı Yayını Başlatma ve Kırpılmış Kareleri Sunucuya Aktarma
+// 3. Arka Planda Asla Donmayan 25 FPS Canvas Çizim Döngüsü (setInterval tabanlı — rAF throttle etkilenmez!)
+function drawCurrentFrameToCanvas() {
+  const videoEl = document.getElementById('liveSourceVideo');
+  if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) return null;
+
+  const vw = videoEl.videoWidth;
+  const vh = videoEl.videoHeight;
+  let sx = 0, sy = 0, sw = vw, sh = vh;
+
+  if (LiveCapture.crop) {
+    const wrap = document.getElementById('liveStageWrap');
+    const boxW = (wrap && wrap.clientWidth) ? wrap.clientWidth : 16;
+    const boxH = (wrap && wrap.clientHeight) ? wrap.clientHeight : 9;
+    const vidAspect = vw / vh;
+    const boxAspect = boxW / boxH;
+
+    let renW = boxW, renH = boxH, offX = 0, offY = 0;
+    if (vidAspect > boxAspect) {
+      renH = boxW / vidAspect;
+      offY = (boxH - renH) / 2;
+    } else {
+      renW = boxH * vidAspect;
+      offX = (boxW - renW) / 2;
+    }
+
+    const cx1 = LiveCapture.crop.x * boxW;
+    const cy1 = LiveCapture.crop.y * boxH;
+    const cx2 = (LiveCapture.crop.x + LiveCapture.crop.w) * boxW;
+    const cy2 = (LiveCapture.crop.y + LiveCapture.crop.h) * boxH;
+
+    const rx1 = Math.max(0, Math.min(1, (cx1 - offX) / renW));
+    const ry1 = Math.max(0, Math.min(1, (cy1 - offY) / renH));
+    const rx2 = Math.max(0, Math.min(1, (cx2 - offX) / renW));
+    const ry2 = Math.max(0, Math.min(1, (cy2 - offY) / renH));
+
+    if (rx2 - rx1 > 0.05 && ry2 - ry1 > 0.05) {
+      sx = Math.round(rx1 * vw);
+      sy = Math.round(ry1 * vh);
+      sw = Math.round((rx2 - rx1) * vw);
+      sh = Math.round((ry2 - ry1) * vh);
+    }
+  }
+
+  const maxW = 1280;
+  const scale = sw > maxW ? (maxW / sw) : 1;
+  const outW = Math.max(64, Math.round((sw * scale) / 2) * 2);
+  const outH = Math.max(64, Math.round((sh * scale) / 2) * 2);
+
+  const canvas = LiveCapture.hiddenCanvas;
+  if (canvas.width !== outW || canvas.height !== outH) {
+    canvas.width = outW;
+    canvas.height = outH;
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, outW, outH);
+  return { outW, outH };
+}
+
+function startCanvasRenderLoop() {
+  if (LiveCapture.drawTimer) clearInterval(LiveCapture.drawTimer);
+  drawCurrentFrameToCanvas();
+  // requestAnimationFrame arka planda 0 FPS'e düşer; setInterval(40ms) + backgroundThrottling:false 25 FPS kesintisiz çizer
+  LiveCapture.drawTimer = setInterval(() => {
+    if (!LiveCapture.isBroadcasting) return;
+    drawCurrentFrameToCanvas();
+  }, 40);
+}
+
+function getActiveOutboundMediaStream() {
+  // Kırpma yoksa ham 30 FPS MediaStream'i doğrudan ver (en yüksek netlik, sıfır gecikme!)
+  if (!LiveCapture.crop && LiveCapture.stream) {
+    return LiveCapture.stream;
+  }
+  return LiveCapture.canvasStream || LiveCapture.stream;
+}
+
+// 4. WebRTC Yayıncı Sinyalizasyonu (SignalR Üzerinden 25-30 FPS Akıcı Akış)
+async function ensurePublisherSignalR(streamId) {
+  if (typeof signalR === 'undefined') return;
+  if (!LiveCapture.hubConn) {
+    const conn = new signalR.HubConnectionBuilder()
+      .withUrl(`${apiBase}/hub/screens`)
+      .withAutomaticReconnect([0, 2000, 5000])
+      .build();
+
+    conn.on('ViewerJoinedStream', async (msg) => {
+      if (!LiveCapture.isBroadcasting) return;
+      if (msg.streamId !== LiveCapture.activeStreamId) return;
+      await createOfferForViewer(msg.viewerConnectionId, msg.streamId);
+    });
+
+    conn.on('ReceiveRtcAnswer', async (msg) => {
+      const pc = LiveCapture.peers[msg.viewerConnectionId];
+      if (!pc) return;
+      try {
+        await pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(msg.sdp)));
+      } catch (e) {}
+    });
+
+    conn.on('ReceiveRtcIceCandidate', async (msg) => {
+      const pc = LiveCapture.peers[msg.fromConnectionId];
+      if (!pc) return;
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(JSON.parse(msg.candidate)));
+      } catch (e) {}
+    });
+
+    conn.onreconnected(async () => {
+      if (LiveCapture.isBroadcasting && LiveCapture.activeStreamId) {
+        try {
+          await conn.invoke('JoinLiveStreamRoom', LiveCapture.activeStreamId);
+          await conn.invoke('NotifyPublisherReady', LiveCapture.activeStreamId);
+        } catch (e) {}
+      }
+    });
+
+    await conn.start();
+    LiveCapture.hubConn = conn;
+  }
+
+  try {
+    await LiveCapture.hubConn.invoke('JoinLiveStreamRoom', streamId);
+    await LiveCapture.hubConn.invoke('NotifyPublisherReady', streamId);
+  } catch (e) {}
+}
+
+async function createOfferForViewer(viewerId, streamId) {
+  const outStream = getActiveOutboundMediaStream();
+  if (!outStream) return;
+
+  if (LiveCapture.peers[viewerId]) {
+    try { LiveCapture.peers[viewerId].close(); } catch (e) {}
+  }
+
+  const pc = new RTCPeerConnection({ iceServers: [] });
+  LiveCapture.peers[viewerId] = pc;
+
+  outStream.getTracks().forEach(track => {
+    pc.addTrack(track, outStream);
+  });
+
+  pc.onicecandidate = (evt) => {
+    if (evt.candidate && LiveCapture.hubConn) {
+      LiveCapture.hubConn.invoke('SendRtcIceCandidate', viewerId, streamId, JSON.stringify(evt.candidate)).catch(() => {});
+    }
+  };
+
+  let discTimer = null;
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+      if (discTimer) { clearTimeout(discTimer); discTimer = null; }
+      if (LiveCapture.peers[viewerId] === pc) delete LiveCapture.peers[viewerId];
+      updateLiveMetricsText();
+    } else if (pc.connectionState === 'disconnected') {
+      if (!discTimer) {
+        discTimer = setTimeout(() => {
+          discTimer = null;
+          if (LiveCapture.peers[viewerId] === pc && pc.connectionState !== 'connected') {
+            try { pc.close(); } catch (e) {}
+            delete LiveCapture.peers[viewerId];
+            updateLiveMetricsText();
+          }
+        }, 4000);
+      }
+    } else if (pc.connectionState === 'connected') {
+      if (discTimer) { clearTimeout(discTimer); discTimer = null; }
+      updateLiveMetricsText();
+    }
+  };
+
+  try {
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await LiveCapture.hubConn.invoke('SendRtcOffer', viewerId, streamId, JSON.stringify(offer));
+    updateLiveMetricsText();
+  } catch (e) {}
+}
+
+function getConnectedRtcPeerCount() {
+  return Object.values(LiveCapture.peers).filter(p => p.connectionState === 'connected').length;
+}
+
+function updateLiveMetricsText() {
+  const el = document.getElementById('liveStreamMetrics');
+  if (!el || !LiveCapture.isBroadcasting) return;
+  const rtcCount = getConnectedRtcPeerCount();
+  const w = LiveCapture.hiddenCanvas.width || 1280;
+  const h = LiveCapture.hiddenCanvas.height || 720;
+  el.textContent = rtcCount > 0
+    ? `CANLI (WebRTC 30 FPS Akıcı) • ${LiveCapture.activeStreamId} • ${w}×${h} • ${rtcCount} ekran canlı bağlı`
+    : `CANLI (${LiveCapture.activeStreamId}) • ${w}×${h} • ${LiveCapture.sentFrames} yedek kare • WebRTC hazır`;
+}
+
+// 5. Canlı Yayını Başlatma ve Durdurma
 async function startLiveBroadcast() {
   if (!LiveCapture.stream) {
     await pickScreenCaptureSource();
@@ -178,6 +402,16 @@ async function startLiveBroadcast() {
   const title = (document.getElementById('liveChannelTitle').value || 'Canlı Yayın').trim();
   const mode = document.getElementById('liveBroadcastMode').value;
   const target = mode === 'fullscreen' ? document.getElementById('liveTargetScreen').value : 'SLIDE_ONLY';
+  LiveCapture.activeStreamId = streamId;
+
+  LiveCapture.isBroadcasting = true;
+  LiveCapture.sentFrames = 0;
+  startCanvasRenderLoop();
+
+  if (LiveCapture.hiddenCanvas.captureStream) {
+    LiveCapture.canvasStream = LiveCapture.hiddenCanvas.captureStream(25);
+  }
+  await ensurePublisherSignalR(streamId);
 
   try {
     const res = await fetch(`${apiBase}/api/livestream/start`, {
@@ -186,19 +420,20 @@ async function startLiveBroadcast() {
       body: JSON.stringify({ streamId, title, target, mode })
     });
     if (!res.ok) {
+      LiveCapture.isBroadcasting = false;
       showToast('Canlı yayın sunucuda başlatılamadı.', 'error');
       return;
     }
   } catch (e) {
+    LiveCapture.isBroadcasting = false;
     showToast('Sunucu bağlantısı kurulamadı.', 'error');
     return;
   }
 
-  // Eğer Slayt Döngüsü modundaysa ve bu kanal slaytlarda henüz yoksa otomatik ekle
   if (mode === 'slide') {
-    const exists = AppState.slides.some(s => s.type === 'livestream' && s.streamId === streamId);
-    if (!exists) {
-      const dur = Math.max(5, parseInt(document.getElementById('liveSlideDuration').value, 10) || 30);
+    const dur = Math.max(5, parseInt(document.getElementById('liveSlideDuration').value, 10) || 30);
+    const existing = AppState.slides.find(s => s.type === 'livestream' && s.streamId === streamId);
+    if (!existing) {
       AppState.slides.push({
         id: 'sl_live_' + Date.now(),
         title,
@@ -212,105 +447,59 @@ async function startLiveBroadcast() {
         startDate: '',
         endDate: ''
       });
-      renderSlidesList();
-      await pushFullDiningConfig(true);
+    } else {
+      existing.durationSeconds = dur;
+      existing.isActive = true;
     }
+    renderSlidesList();
+    renderYoutubeQuickList();
+    await pushFullDiningConfig(true);
   }
-
-  LiveCapture.isBroadcasting = true;
-  LiveCapture.sentFrames = 0;
 
   document.getElementById('btnStartLiveBroadcast').style.display = 'none';
   document.getElementById('btnStopLiveBroadcast').style.display = 'inline-flex';
   const navBadge = document.getElementById('navLiveBadge');
   if (navBadge) { navBadge.style.display = 'inline-block'; navBadge.classList.add('live'); }
   refreshOverviewStats();
+  updateLiveMetricsText();
 
-  const fps = parseInt(document.getElementById('liveFpsSelect').value, 10) || 8;
-  const intervalMs = Math.max(80, Math.round(1000 / fps));
-
-  if (LiveCapture.timer) clearInterval(LiveCapture.timer);
-  LiveCapture.timer = setInterval(() => captureAndPushFrame(streamId), intervalMs);
-  captureAndPushFrame(streamId);
+  // Yedek JPEG kare döngüsü (WebRTC henüz bağlanmadıysa 200ms'de 5 FPS akıcı gönderir; WebRTC bağlıyken 2 sn'de bir kalp atışı atar)
+  if (LiveCapture.fallbackTimer) clearInterval(LiveCapture.fallbackTimer);
+  let lastJpegAt = 0;
+  LiveCapture.fallbackTimer = setInterval(() => {
+    if (!LiveCapture.isBroadcasting) return;
+    const now = Date.now();
+    const minGap = getConnectedRtcPeerCount() > 0 ? 2000 : 180;
+    if (now - lastJpegAt >= minGap) {
+      lastJpegAt = now;
+      pushFallbackJpegFrame(streamId);
+    }
+  }, 150);
+  pushFallbackJpegFrame(streamId);
 
   showToast(mode === 'fullscreen'
-    ? 'Canlı ekran yayını hedef ekranlarda tam ekran başlatıldı.'
-    : `Canlı yayın "${streamId}" kanalıyla başlatıldı ve slayt döngüsünde aktif.`, 'success');
+    ? 'Canlı yayın hedef ekranlarda tam ekran başlatıldı.'
+    : `Canlı yayın "${streamId}" kanalıyla slayt döngüsünde aktif.`, 'success');
 }
 
-async function captureAndPushFrame(streamId) {
+async function pushFallbackJpegFrame(streamId) {
   if (!LiveCapture.isBroadcasting || LiveCapture.sendingFrame) return;
-  const videoEl = document.getElementById('liveSourceVideo');
-  if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) return;
+  drawCurrentFrameToCanvas();
+  const canvas = LiveCapture.hiddenCanvas;
+  if (!canvas.width || !canvas.height) return;
 
   LiveCapture.sendingFrame = true;
   try {
-    const vw = videoEl.videoWidth;
-    const vh = videoEl.videoHeight;
-
-    // Video contain oranına göre kırpma koordinatlarını gerçek video piksellerine dönüştür
-    let sx = 0, sy = 0, sw = vw, sh = vh;
-    if (LiveCapture.crop) {
-      const wrap = document.getElementById('liveStageWrap');
-      const boxW = wrap.clientWidth || 16;
-      const boxH = wrap.clientHeight || 9;
-      const vidAspect = vw / vh;
-      const boxAspect = boxW / boxH;
-
-      let renW = boxW, renH = boxH, offX = 0, offY = 0;
-      if (vidAspect > boxAspect) {
-        renH = boxW / vidAspect;
-        offY = (boxH - renH) / 2;
-      } else {
-        renW = boxH * vidAspect;
-        offX = (boxW - renW) / 2;
-      }
-
-      const cx1 = LiveCapture.crop.x * boxW;
-      const cy1 = LiveCapture.crop.y * boxH;
-      const cx2 = (LiveCapture.crop.x + LiveCapture.crop.w) * boxW;
-      const cy2 = (LiveCapture.crop.y + LiveCapture.crop.h) * boxH;
-
-      const rx1 = Math.max(0, Math.min(1, (cx1 - offX) / renW));
-      const ry1 = Math.max(0, Math.min(1, (cy1 - offY) / renH));
-      const rx2 = Math.max(0, Math.min(1, (cx2 - offX) / renW));
-      const ry2 = Math.max(0, Math.min(1, (cy2 - offY) / renH));
-
-      if (rx2 - rx1 > 0.05 && ry2 - ry1 > 0.05) {
-        sx = Math.round(rx1 * vw);
-        sy = Math.round(ry1 * vh);
-        sw = Math.round((rx2 - rx1) * vw);
-        sh = Math.round((ry2 - ry1) * vh);
-      }
-    }
-
-    // Bant genişliğini dengeli tutmak için maksimum 1280px genişlik
-    const maxW = 1280;
-    const scale = sw > maxW ? (maxW / sw) : 1;
-    const outW = Math.max(64, Math.round(sw * scale));
-    const outH = Math.max(64, Math.round(sh * scale));
-
-    const canvas = LiveCapture.hiddenCanvas;
-    if (canvas.width !== outW || canvas.height !== outH) {
-      canvas.width = outW;
-      canvas.height = outH;
-    }
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, outW, outH);
-
-    const quality = parseFloat(document.getElementById('liveQualitySelect')?.value || '0.78');
+    const quality = parseFloat(document.getElementById('liveQualitySelect')?.value || '0.72');
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
     if (blob) {
-      await fetch(`${apiBase}/api/livestream/frame/${encodeURIComponent(streamId)}?w=${outW}&h=${outH}`, {
+      await fetch(`${apiBase}/api/livestream/frame/${encodeURIComponent(streamId)}?w=${canvas.width}&h=${canvas.height}`, {
         method: 'POST',
         headers: { 'Content-Type': 'image/jpeg' },
         body: blob
       });
       LiveCapture.sentFrames++;
-      const metrics = document.getElementById('liveStreamMetrics');
-      if (metrics) {
-        metrics.textContent = `Yayında (${streamId}) • ${outW}×${outH} • ${LiveCapture.sentFrames} kare gönderildi`;
-      }
+      updateLiveMetricsText();
     }
   } catch (e) {
   } finally {
@@ -320,11 +509,22 @@ async function captureAndPushFrame(streamId) {
 
 async function stopLiveBroadcast() {
   LiveCapture.isBroadcasting = false;
-  if (LiveCapture.timer) {
-    clearInterval(LiveCapture.timer);
-    LiveCapture.timer = null;
+  if (LiveCapture.drawTimer) {
+    clearInterval(LiveCapture.drawTimer);
+    LiveCapture.drawTimer = null;
   }
-  const streamId = (document.getElementById('liveChannelId')?.value || 'canli-1').trim().toLowerCase();
+  if (LiveCapture.fallbackTimer) {
+    clearInterval(LiveCapture.fallbackTimer);
+    LiveCapture.fallbackTimer = null;
+  }
+  Object.values(LiveCapture.peers).forEach(pc => { try { pc.close(); } catch (e) {} });
+  LiveCapture.peers = {};
+  if (LiveCapture.canvasStream) {
+    LiveCapture.canvasStream.getTracks().forEach(t => t.stop());
+    LiveCapture.canvasStream = null;
+  }
+
+  const streamId = LiveCapture.activeStreamId || (document.getElementById('liveChannelId')?.value || 'canli-1').trim().toLowerCase();
   try {
     await fetch(`${apiBase}/api/livestream/stop`, {
       method: 'POST',
@@ -361,6 +561,7 @@ async function addCurrentLiveChannelToSlides() {
     endDate: ''
   });
   renderSlidesList();
+  renderYoutubeQuickList();
   await pushFullDiningConfig(true);
   showToast(`"${title}" slayt takvimine eklendi (${dur} sn).`, 'success');
 }
@@ -372,13 +573,18 @@ async function addYoutubeLinkAsSlide() {
     showToast('Lütfen bir YouTube veya canlı yayın linki yapıştırın.', 'error');
     return;
   }
+  const ytId = extractYoutubeVideoId(url);
+  if (url.includes('youtube.com') && !ytId) {
+    showToast('Bu YouTube linkinde video kimliği bulunamadı. Video/canlı yayın linkini (watch?v=... veya /live/...) yapıştırın.', 'error');
+    return;
+  }
   const embedUrl = convertToEmbeddableUrl(url);
   AppState.slides.push({
     id: 'sl_yt_' + Date.now(),
     title: 'YouTube Canlı Yayın',
     type: 'embed',
-    url: '',
-    html: `<iframe src="${embedUrl}" style="width:100%;height:100%;border:none;" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>`,
+    url: url,
+    html: `<iframe src="${embedUrl}" style="width:100%;height:100%;border:none;" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>`,
     streamId: '',
     durationSeconds: dur,
     isActive: true,
@@ -388,8 +594,9 @@ async function addYoutubeLinkAsSlide() {
   });
   document.getElementById('youtubeQuickUrl').value = '';
   renderSlidesList();
+  renderYoutubeQuickList();
   await pushFullDiningConfig(true);
-  showToast('YouTube yayını slayt döngüsüne eklendi.', 'success');
+  showToast('YouTube yayını slayt döngüsüne eklendi (KDYS Ekran Uygulamasında engelsiz tam ekran oynar).', 'success');
 }
 
 document.addEventListener('DOMContentLoaded', initLiveCropOverlay);

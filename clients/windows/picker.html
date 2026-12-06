@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Yayınlanacak Ekran veya Pencereyi Seçin</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', -apple-system, sans-serif;
+      background: #f4f6f8;
+      color: #1d242b;
+      padding: 18px;
+    }
+    h3 { font-size: 16px; margin-bottom: 4px; }
+    .sub { font-size: 12.5px; color: #5f6c7b; margin-bottom: 14px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .item {
+      background: #ffffff;
+      border: 1px solid #d5dce4;
+      border-radius: 9px;
+      padding: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .item:hover {
+      border-color: #1f6e6c;
+      box-shadow: 0 3px 12px rgba(24, 34, 46, 0.09);
+    }
+    .item img {
+      width: 100%;
+      height: 132px;
+      object-fit: contain;
+      background: #14181e;
+      border-radius: 6px;
+      display: block;
+    }
+    .name {
+      margin-top: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <h3>Yayınlanacak Ekran veya Pencereyi Seçin</h3>
+  <div class="sub">Yayınlamak istediğiniz pencereye veya ekrana tıklayın.</div>
+  <div class="grid" id="grid">Yükleniyor...</div>
+  <script>
+    const { ipcRenderer } = require('electron');
+    function esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    ipcRenderer.on('kdys-sources-list', (_e, items) => {
+      const grid = document.getElementById('grid');
+      if (!items || items.length === 0) {
+        grid.textContent = 'Yakalana bilecek pencere veya ekran bulunamadı.';
+        return;
+      }
+      grid.innerHTML = '';
+      items.forEach(it => {
+        const card = document.createElement('div');
+        card.className = 'item';
+        card.innerHTML = `<img src="${it.thumb}" alt=""><div class="name">${esc(it.name)}</div>`;
+        card.addEventListener('click', () => ipcRenderer.send('kdys-picker-selected', it.id));
+        grid.appendChild(card);
+      });
+    });
+  </script>
+</body>
+</html>

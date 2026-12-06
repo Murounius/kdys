@@ -7,6 +7,16 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls("http://0.0.0.0:5000");
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 524_288_000; // 500 MB (video ve istemci .exe yüklemeleri için)
+});
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = 524_288_000;
+    options.ValueLengthLimit = int.MaxValue;
+    options.MultipartHeadersLengthLimit = int.MaxValue;
+});
 
 // 1. Veritabanı (PostgreSQL)
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") 
@@ -94,6 +104,7 @@ using (var scope = app.Services.CreateScope())
             ALTER TABLE IF EXISTS ""DiningScreenConfigs"" ADD COLUMN IF NOT EXISTS ""ExternalEmbedSlideTitle"" character varying(150) DEFAULT 'Duyuru & Haber' NOT NULL;
             ALTER TABLE IF EXISTS ""DiningScreenConfigs"" ADD COLUMN IF NOT EXISTS ""WeeklyTableFontSize"" integer DEFAULT 12 NOT NULL;
             ALTER TABLE IF EXISTS ""DiningScreenConfigs"" ADD COLUMN IF NOT EXISTS ""ExternalEmbedsJson"" text DEFAULT '[]';
+            ALTER TABLE IF EXISTS ""DiningScreenConfigs"" ADD COLUMN IF NOT EXISTS ""SeminarProgramsJson"" text DEFAULT '[]';
 
             ALTER TABLE IF EXISTS ""DailyMenus"" ADD COLUMN IF NOT EXISTS ""BreakfastItemsJson"" text DEFAULT '[]';
             ALTER TABLE IF EXISTS ""DailyMenus"" ADD COLUMN IF NOT EXISTS ""BreakfastCalories"" integer;

@@ -82,6 +82,15 @@ public class ScreenHub : Hub
         });
     }
 
+    public async Task NotifyPublisherReady(string streamId)
+    {
+        await Clients.OthersInGroup($"stream_{streamId}").SendAsync("PublisherReady", new
+        {
+            streamId,
+            publisherConnectionId = Context.ConnectionId
+        });
+    }
+
     public async Task SendRtcOffer(string targetConnectionId, string streamId, string sdpJson)
     {
         await Clients.Client(targetConnectionId).SendAsync("ReceiveRtcOffer", new

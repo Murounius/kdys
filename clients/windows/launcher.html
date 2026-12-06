@@ -96,6 +96,20 @@
       </select>
     </div>
 
+    <div class="field" id="kioskLockField">
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600; color:#1f6e6c; padding:6px 0;">
+        <input type="checkbox" id="kioskLockChk" checked style="width:18px; height:18px;">
+        Ekran Kilidi (Dokunmatik / Alt+F4 Koruması — PIN: 1453)
+      </label>
+    </div>
+
+    <div class="field">
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600; color:#43505e; padding:4px 0;">
+        <input type="checkbox" id="autoLaunchChk" style="width:18px; height:18px;">
+        Windows Açılışında Otomatik Başlat
+      </label>
+    </div>
+
     <div class="row" style="margin-top:18px;">
       <button class="btn btn-primary" onclick="launchApp()">Uygulamayı Başlat</button>
     </div>
@@ -108,6 +122,7 @@
     function onModeUiChange() {
       const m = document.getElementById('appMode').value;
       document.getElementById('connModeField').style.display = m === 'player' ? 'block' : 'none';
+      document.getElementById('kioskLockField').style.display = m === 'player' ? 'block' : 'none';
       if (m === 'admin') document.getElementById('windowMode').value = 'windowed';
     }
 
@@ -118,6 +133,8 @@
       document.getElementById('appMode').value = info.config.appMode || 'player';
       document.getElementById('connectionMode').value = info.config.connectionMode || 'AUTO_MAC';
       document.getElementById('windowMode').value = info.config.windowMode || 'fullscreen';
+      document.getElementById('kioskLockChk').checked = info.config.kioskLock !== false;
+      document.getElementById('autoLaunchChk').checked = !!info.config.autoLaunch;
       onModeUiChange();
 
       window.kdysDesktop.onServerReady((data) => {
@@ -162,7 +179,9 @@
         serverIp: document.getElementById('serverIp').value.trim() || '10.100.1.49',
         appMode: document.getElementById('appMode').value,
         connectionMode: document.getElementById('connectionMode').value,
-        windowMode: document.getElementById('windowMode').value
+        windowMode: document.getElementById('windowMode').value,
+        kioskLock: document.getElementById('kioskLockChk').checked,
+        autoLaunch: document.getElementById('autoLaunchChk').checked
       });
     }
 

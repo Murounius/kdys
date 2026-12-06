@@ -16,6 +16,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -65,6 +66,8 @@ public class MainActivity extends Activity {
     private static final String KEY_FIXED_CODE = "fixed_device_code";
 
     private WebView webView;
+    private WebView youtubeOverlayWebView;
+    private FrameLayout webContainer;
     private LinearLayout windowTopBar;
     private TextView topBarTitle;
     private SharedPreferences prefs;
@@ -109,7 +112,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        FrameLayout webContainer = new FrameLayout(this);
+        webContainer = new FrameLayout(this);
         webView = new WebView(this);
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
@@ -120,6 +123,7 @@ public class MainActivity extends Activity {
         ws.setUseWideViewPort(true);
         ws.setLoadWithOverviewMode(true);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        ws.setUserAgentString("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36");
 
         webView.setBackgroundColor(Color.parseColor("#14181E"));
         webView.setWebChromeClient(new WebChromeClient());
@@ -149,7 +153,48 @@ public class MainActivity extends Activity {
             return false;
         });
 
+        webView.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void openNativeYoutube(final String videoId) {
+                if (videoId == null || videoId.trim().isEmpty()) return;
+                mainHandler.post(() -> showNativeYoutubeOverlay(videoId.trim()));
+            }
+
+            @JavascriptInterface
+            public void closeNativeYoutube() {
+                mainHandler.post(() -> hideNativeYoutubeOverlay());
+            }
+        }, "KdysAndroid");
+
         webContainer.addView(webView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+
+        // Engelsiz YouTube Tam Ekran Katmanı (m.youtube.com/watch?v=...)
+        youtubeOverlayWebView = new WebView(this);
+        WebSettings yws = youtubeOverlayWebView.getSettings();
+        yws.setJavaScriptEnabled(true);
+        yws.setDomStorageEnabled(true);
+        yws.setMediaPlaybackRequiresUserGesture(false);
+        yws.setUseWideViewPort(true);
+        yws.setLoadWithOverviewMode(true);
+        yws.setUserAgentString("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36");
+        youtubeOverlayWebView.setBackgroundColor(Color.BLACK);
+        youtubeOverlayWebView.setWebChromeClient(new WebChromeClient());
+        youtubeOverlayWebView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                view.evaluateJavascript(
+                    "(function(){" +
+                    "var st=document.createElement('style');" +
+                    "st.innerHTML='html,body{overflow:hidden!important;background:#000!important;}ytd-masthead,#masthead-container,#secondary,#below,#comments,ytd-mini-guide-renderer{display:none!important;}#movie_player,.html5-video-player{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:9999!important;background:#000!important;}video{width:100vw!important;height:100vh!important;object-fit:contain!important;}';" +
+                    "document.head.appendChild(st);" +
+                    "setInterval(function(){var v=document.querySelector('video');if(v){v.muted=true;if(v.paused)v.play().catch(function(){});}},800);" +
+                    "})();", null);
+            }
+        });
+        youtubeOverlayWebView.setVisibility(View.GONE);
+        webContainer.addView(youtubeOverlayWebView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
@@ -159,6 +204,19 @@ public class MainActivity extends Activity {
         setContentView(rootColumn);
         applyWindowMode();
         triggerAutoDiscoveryAndLoad(false);
+    }
+
+    private void showNativeYoutubeOverlay(String videoId) {
+        if (youtubeOverlayWebView == null) return;
+        youtubeOverlayWebView.setVisibility(View.VISIBLE);
+        youtubeOverlayWebView.bringToFront();
+        youtubeOverlayWebView.loadUrl("https://www.youtube.com/watch?v=" + videoId);
+    }
+
+    private void hideNativeYoutubeOverlay() {
+        if (youtubeOverlayWebView == null) return;
+        youtubeOverlayWebView.loadUrl("about:blank");
+        youtubeOverlayWebView.setVisibility(View.GONE);
     }
 
     private Button makeTopBarButton(String label, View.OnClickListener listener) {

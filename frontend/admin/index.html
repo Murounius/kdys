@@ -6,7 +6,7 @@
   <title>KDYS — Yönetim Paneli</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=2.4">
 </head>
 <body>
 
@@ -64,6 +64,10 @@
         <div class="nav-group-label">Yemekhane</div>
         <button class="nav-item" data-page="page-menu" onclick="navigateTo('page-menu', this)">
           <span class="nav-icon">▪</span> Yemek Menüsü
+        </button>
+        <button class="nav-item" data-page="page-seminars" onclick="navigateTo('page-seminars', this)">
+          <span class="nav-icon">▪</span> Seminer Programları
+          <span class="nav-badge" id="navSeminarCount" style="display:none;">0</span>
         </button>
         <button class="nav-item" data-page="page-slides" onclick="navigateTo('page-slides', this)">
           <span class="nav-icon">▪</span> Slayt Takvimi
@@ -395,8 +399,57 @@
           <strong>Tarihli Yayın Kuralı:</strong> Tek tarih verilen bir slayt (ör. Ramazan 1. Gün — 01.03.2027) sadece o gün yayınlanır, gece 00:00'da otomatik devre dışı kalır ve sıradaki günün slaytı devreye girer. Aynı tarihe dilediğiniz kadar slayt ekleyebilirsiniz. Sıralamayı değiştirmek için slaytları sürükleyip bırakın veya ok tuşlarını kullanın.
         </div>
 
+        <!-- Haftalık Yemek Menüsü (1. Ana Slayt Kontrol Kartı) -->
+        <div class="card" style="border-color:var(--primary-border); background:var(--primary-soft); padding:13px 16px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="badge badge-primary">Ana Slayt</span>
+                <strong style="font-size:14px;">Haftalık Yemek Menüsü Tablosu</strong>
+              </div>
+              <div class="card-sub">Tam Ekran Slayt Döngüsünde haftalık yemek menüsünün ekranda kaç saniye kalacağını buradan ayarlayabilirsiniz.</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <label style="display:flex; align-items:center; gap:6px; font-size:13px; font-weight:600; cursor:pointer;">
+                <input type="checkbox" id="slidesWeeklyEnabledChk" checked onchange="onWeeklySlideControlChanged()"> Göster
+              </label>
+              <label style="font-size:12.5px; color:var(--text-secondary);">Menü Süresi (sn):</label>
+              <input type="number" id="slidesWeeklyDurationInp" class="input" value="15" min="5" max="600" style="width:78px; padding:5px 8px; text-align:center; font-weight:700;" onchange="onWeeklySlideControlChanged()">
+              <button class="btn btn-primary btn-sm" onclick="onWeeklySlideControlChanged()">Uygula</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="slidesSeminarSummaryBanner" class="card" style="display:none; padding:12px 16px; border-color:var(--primary-border);"></div>
+
         <div id="slidesContainer" class="slide-list">
           <div class="card"><p class="card-sub">Slaytlar yükleniyor...</p></div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- 3B. SEMİNER & EĞİTİM PROGRAMLARI (GÖRSEL / PDF'TEN OTOMATİK OKUMA) -->
+      <!-- ================================================================== -->
+      <section id="page-seminars" class="page-section">
+        <div class="page-head">
+          <div>
+            <h2>Seminer ve Eğitim Programları</h2>
+            <p>Birkaç günlük veya haftalık seminerlerin görselini ya da PDF dosyasını yükleyin; yemek menüsü görünümünde yalnızca program olan günlerde otomatik slayt olarak yayınlansın.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <label class="btn btn-primary" style="cursor:pointer;">
+              Görsel / PDF'ten Program Oku
+              <input type="file" accept="image/*,.pdf,application/pdf" style="display:none;" onchange="handleSeminarFileUpload(this)">
+            </label>
+            <button class="btn btn-secondary" onclick="promptGeminiApiKey()">API Anahtarı</button>
+            <button class="btn btn-soft" onclick="openNewSeminarManualModal()">+ Manuel Program Ekle</button>
+          </div>
+        </div>
+
+        <div id="semAiStatusBar" class="notice" style="display:none;"></div>
+
+        <div id="seminarProgramsList" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="card"><p class="card-sub">Seminer programları yükleniyor...</p></div>
         </div>
       </section>
 
@@ -432,6 +485,11 @@
                 <label for="cfgWeeklyFontSize">Menü Tablo Yazı Boyutu (px)</label>
                 <input type="number" id="cfgWeeklyFontSize" class="input" value="15" min="11" max="24">
               </div>
+            </div>
+            <div class="field">
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:500;">
+                <input type="checkbox" id="cfgShowWeeklySlide" checked> Slayt döngüsünde Haftalık Yemek Menüsünü göster
+              </label>
             </div>
             <div class="field">
               <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:500;">
@@ -580,14 +638,15 @@
 
             <div class="card">
               <div class="card-title" style="margin-bottom:8px;">YouTube / Harici Canlı Yayın Bağlantısı</div>
-              <p class="card-sub" style="margin-bottom:10px;">Bilgisayar açık kalmadan doğrudan bir YouTube canlı yayın linkini slayt döngüsüne eklemek isterseniz:</p>
+              <p class="card-sub" style="margin-bottom:10px;">Doğrudan bir YouTube canlı yayın video linki (`watch?v=...`, `/live/...` veya `youtu.be/...`) yapıştırın. Kanal sahibi gömmeyi (embed) kapattıysa yukarıdaki <strong>Pencere / Ekran Seç</strong> yöntemini kullanabilirsiniz.</p>
               <div class="field">
-                <input type="text" id="youtubeQuickUrl" class="input" placeholder="https://www.youtube.com/watch?v=... veya canlı yayın linki">
+                <input type="text" id="youtubeQuickUrl" class="input" placeholder="https://www.youtube.com/watch?v=... veya https://www.youtube.com/live/...">
               </div>
-              <div style="display:flex; gap:8px;">
+              <div style="display:flex; gap:8px; margin-bottom:12px;">
                 <input type="number" id="youtubeQuickDur" class="input" value="45" min="10" max="3600" style="width:90px;" title="Saniye">
                 <button class="btn btn-secondary" style="flex:1;" onclick="addYoutubeLinkAsSlide()">YouTube Yayını Slayt Ekle</button>
               </div>
+              <div id="youtubeSlidesQuickList" style="display:flex; flex-direction:column; gap:8px;"></div>
             </div>
           </div>
         </div>
@@ -767,8 +826,9 @@
             <h2>Ekranlar ve MAC Eşleştirme</h2>
             <p>Ağda otomatik keşfedilen Windows, Pardus, Android ve Google TV cihazlarını MAC adresleriyle eşleştirin.</p>
           </div>
-          <div style="display:flex; gap:8px;">
-            <button class="btn btn-secondary" onclick="loadPendingDevices(); loadScreensList();">Yenile</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-soft" onclick="triggerRemoteReload('ALL')" title="Açık olan tüm ekranların arayüzünü uzaktan yeniler (F5)">Tüm Ekranları Yenile (F5)</button>
+            <button class="btn btn-secondary" onclick="loadPendingDevices(); loadScreensList(); loadClientUpdateInfo();">Listeyi Güncelle</button>
             <button class="btn btn-primary" onclick="openPairModalManual()">+ Yeni Ekran / MAC Ekle</button>
           </div>
         </div>
@@ -801,6 +861,51 @@
               </thead>
               <tbody id="screensTableBody"></tbody>
             </table>
+          </div>
+        </div>
+
+        <!-- Windows İstemci Otomatik Güncelleme (.exe) -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Windows İstemci Otomatik Güncelleme (.exe)</div>
+              <div class="card-sub">Kurulumlu (<code>KDYS Ekran Setup</code>) Windows ekranları yeni sürüm yüklendiğinde arka planda sessizce güncellenir. Web arayüzü güncellemeleri ise tüm platformlarda otomatik algılanır.</div>
+            </div>
+            <button class="btn btn-soft btn-sm" onclick="triggerClientUpdateBroadcast()">Ekranlara Güncelleme Kontrolü Gönder</button>
+          </div>
+
+          <div id="clientUpdateStatusBox" class="notice" style="margin-bottom:14px;">
+            Sunucudaki mevcut kurulum paketi bilgisi kontrol ediliyor...
+          </div>
+
+          <div class="grid-3">
+            <div class="field">
+              <label for="updVersionInput">Yeni Sürüm Numarası</label>
+              <input type="text" id="updVersionInput" class="input" placeholder="Örn: 2.1.0">
+            </div>
+            <div class="field">
+              <label for="updNotesInput">Kısa Güncelleme Notu (İsteğe bağlı)</label>
+              <input type="text" id="updNotesInput" class="input" placeholder="Örn: YouTube ses ve dokunmatik kilit iyileştirmesi">
+            </div>
+            <div class="field">
+              <label for="updExeFileInput">Kurulum Dosyası (<code>KDYS Ekran Setup ...exe</code>)</label>
+              <input type="file" id="updExeFileInput" class="input" accept=".exe">
+            </div>
+          </div>
+
+          <div id="updUploadProgressWrap" style="display:none; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px;">
+              <span id="updProgressText">Yükleniyor...</span>
+              <strong id="updProgressPct">%0</strong>
+            </div>
+            <div style="height:8px; background:var(--bg-subtle); border-radius:99px; overflow:hidden; border:1px solid var(--border);">
+              <div id="updProgressBar" style="height:100%; width:0%; background:var(--primary); transition:width 0.15s;"></div>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <span class="help-text" style="margin:0;">Not: Taşınabilir (kurulumsuz) <code>.exe</code> ekranlarda web arayüzü otomatik güncellenir; uygulama çekirdeğinin kendi kendini güncellemesi için ekranda <strong>Setup</strong> kurulumu yapılmış olmalıdır.</span>
+            <button class="btn btn-primary" id="btnUploadClientExe" onclick="uploadClientUpdateExe()">Sunucuya Yükle ve Ekranlara Gönder</button>
           </div>
         </div>
       </section>
@@ -1068,11 +1173,11 @@
         <div class="field">
           <label for="pairType">Ekran Türü</label>
           <select id="pairType" class="select">
-            <option value="DiningHall">Yemekhane</option>
-            <option value="General">Genel Yayın</option>
+            <option value="DiningHall">Yemekhane (Menü + Slaytlar)</option>
+            <option value="General">Genel / Seminer & Canlı Yayın (Yemeksiz)</option>
             <option value="ConferenceDesk">Konferans Masa</option>
             <option value="ConferenceLectern">Kürsü</option>
-            <option value="Corridor">Koridor</option>
+            <option value="Corridor">Koridor / Lobi (Yemeksiz)</option>
           </select>
         </div>
         <div class="field">
@@ -1275,16 +1380,102 @@
     </div>
   </div>
 
+  <!-- 11. Gemini API Anahtarı Modalı (Electron'da prompt() desteklenmediği için HTML modal) -->
+  <div id="apiKeyModal" class="modal-backdrop">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>Görselden Menü Okuma — API Anahtarı</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('apiKeyModal')">Kapat</button>
+      </div>
+      <div class="field">
+        <label for="geminiApiKeyInput">Google Gemini API Anahtarı</label>
+        <input type="password" id="geminiApiKeyInput" class="input" placeholder="AIzaSy...">
+        <p class="help-text">Anahtar yalnızca bu cihazda saklanır. Ücretsiz anahtarı <strong>aistudio.google.com/apikey</strong> adresinden alabilirsiniz.</p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" onclick="closeModal('apiKeyModal')">İptal</button>
+        <button class="btn btn-primary" onclick="saveGeminiApiKeyFromModal()">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 12. Seminer Programı İnceleme & Düzenleme Modalı -->
+  <div id="seminarEditorModal" class="modal-backdrop">
+    <div class="modal-panel wide" style="max-width:960px;">
+      <div class="modal-head">
+        <h3 id="semEditorModalTitle">Seminer Programı</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('seminarEditorModal')">Kapat</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="semEdTitle">Seminer / Eğitim Başlığı</label>
+          <input type="text" id="semEdTitle" class="input" placeholder="Örn: Kurumsal Hizmet İçi Eğitim Semineri">
+        </div>
+        <div class="field">
+          <label for="semEdSubtitle">Alt Başlık / Yer / Salon (İsteğe bağlı)</label>
+          <input type="text" id="semEdSubtitle" class="input" placeholder="Örn: 1. Konferans Salonu">
+        </div>
+      </div>
+
+      <div class="grid-4" style="display:grid; grid-template-columns: 110px 1.2fr 1.3fr 100px; gap:10px;">
+        <div class="field">
+          <label for="semEdDuration">Slayt Süresi (sn)</label>
+          <input type="number" id="semEdDuration" class="input" value="20" min="5" max="600">
+        </div>
+        <div class="field">
+          <label for="semEdScheduleMode">Hangi Günlerde Gösterilsin?</label>
+          <select id="semEdScheduleMode" class="select">
+            <option value="only_program_days">Yalnızca Program Olan Günlerde</option>
+            <option value="date_range">İlk–Son Gün Arasında Her Gün</option>
+            <option value="always">Her Gün Slaytta Göster</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="semEdDisplayStyle">Ekran Görünümü</label>
+          <select id="semEdDisplayStyle" class="select">
+            <option value="weekly_table">Çok Günlü Tablo (Yemek Menüsü Stili)</option>
+            <option value="daily_focus">Sadece Bugünün Akışı (Büyük Kartlar)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="semEdFontSize">Yazı (px)</label>
+          <input type="number" id="semEdFontSize" class="input" value="15" min="11" max="24">
+        </div>
+      </div>
+
+      <div class="notice" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <strong>Tarihleri Hızlı Hizala</strong>
+          <div class="card-sub">İlk günün tarihini seçip tüm günleri ardışık (1., 2., 3. gün...) sıralayabilirsiniz.</div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input type="date" id="semEdAlignStartDate" class="input" style="width:155px; padding:5px 8px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="alignSeminarDaysFromStartDate()">Ardışık Günlere Hizala</button>
+          <button type="button" class="btn btn-soft btn-sm" onclick="addSeminarDayToDraft()">+ Yeni Gün Ekle</button>
+        </div>
+      </div>
+
+      <div id="semEdDaysContainer" style="max-height:46vh; overflow-y:auto; padding-right:4px;"></div>
+
+      <div class="modal-foot">
+        <button class="btn btn-secondary" onclick="closeModal('seminarEditorModal')">İptal</button>
+        <button class="btn btn-primary" onclick="saveSeminarDraftToSystem()">Kaydet ve Slaytta Yayınla</button>
+      </div>
+    </div>
+  </div>
+
   <!-- BİLDİRİM KUTUSU -->
   <div id="toastStack" class="toast-stack"></div>
 
   <!-- SİGNALR VE MODÜLER PANEL KODLARI -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
-  <script src="js/core.js"></script>
-  <script src="js/dining.js"></script>
-  <script src="js/slides.js"></script>
-  <script src="js/livestream.js"></script>
-  <script src="js/studio.js"></script>
-  <script src="js/conference_screens.js"></script>
+  <script src="js/core.js?v=3.2"></script>
+  <script src="js/dining.js?v=3.2"></script>
+  <script src="js/seminars.js?v=3.2"></script>
+  <script src="js/slides.js?v=3.2"></script>
+  <script src="js/livestream.js?v=3.0"></script>
+  <script src="js/studio.js?v=3.0"></script>
+  <script src="js/conference_screens.js?v=3.0"></script>
 </body>
 </html>

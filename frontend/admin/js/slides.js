@@ -163,6 +163,26 @@ function renderSlidesList() {
             <input type="number" class="input" min="3" max="3600" value="${Number(s.durationSeconds) || 15}"
                    style="width:68px; padding:4px 7px; font-size:12px; text-align:center;"
                    onchange="updateSlideField('${s.id}', 'durationSeconds', Math.max(3, parseInt(this.value,10)||15))">
+
+            <label style="font-size:12px; color:var(--text-muted); margin-left:4px;">Ekran:</label>
+            <select class="select" style="width:auto; max-width:210px; padding:4px 7px; font-size:12px;"
+                    onchange="updateSlideField('${s.id}', 'targetScreen', this.value)">
+              ${buildTargetScreenOptionsHtml(s.targetScreen || 'ALL')}
+            </select>
+
+            ${s.type === 'video' ? `
+              <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:var(--primary); font-weight:600; cursor:pointer; margin-left:6px;" title="İşaretliyse video bitene kadar yeni slayta geçmez, bittiği saniye sıradaki slayta geçer">
+                <input type="checkbox" ${s.waitForEnd !== false ? 'checked' : ''} onchange="updateSlideField('${s.id}', 'waitForEnd', this.checked)">
+                Video bitene kadar bekle
+              </label>
+            ` : ''}
+
+            ${(s.type === 'livestream' || s.type === 'embed') ? `
+              <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:var(--accent); font-weight:600; cursor:pointer; margin-left:6px;" title="İşaretliyse canlı yayın/video bitene kadar diğer slaytlara geçmeden bu yayında kalır">
+                <input type="checkbox" ${s.waitForEnd === true ? 'checked' : ''} onchange="updateSlideField('${s.id}', 'waitForEnd', this.checked)">
+                Yayın bitene kadar bekle (döngüyü duraklat)
+              </label>
+            ` : ''}
           </div>
         </div>
 
@@ -186,14 +206,15 @@ function renderSlidesList() {
 // ============================================================================
 // SLAYT ALAN GÜNCELLEME, SIRALAMA & SÜRÜKLE-BIRAK
 // ============================================================================
-function updateSlideField(id, field, val) {
+async function updateSlideField(id, field, val) {
   const s = AppState.slides.find(x => x.id === id);
   if (!s) return;
   s[field] = val;
   renderSlidesList();
+  await pushFullDiningConfig(true);
 }
 
-function updateSlideScheduleMode(id, mode) {
+async function updateSlideScheduleMode(id, mode) {
   const s = AppState.slides.find(x => x.id === id);
   if (!s) return;
   s.scheduleMode = mode;
@@ -210,25 +231,28 @@ function updateSlideScheduleMode(id, mode) {
     s.endDate = '';
   }
   renderSlidesList();
+  await pushFullDiningConfig(true);
 }
 
-function updateSlideDateSingle(id, isoDate) {
+async function updateSlideDateSingle(id, isoDate) {
   const s = AppState.slides.find(x => x.id === id);
   if (!s) return;
   s.startDate = isoDate;
   s.endDate = isoDate;
   renderSlidesList();
+  await pushFullDiningConfig(true);
 }
 
-function moveSlide(idx, delta) {
+async function moveSlide(idx, delta) {
   const target = idx + delta;
   if (target < 0 || target >= AppState.slides.length) return;
   const item = AppState.slides.splice(idx, 1)[0];
   AppState.slides.splice(target, 0, item);
   renderSlidesList();
+  await pushFullDiningConfig(true);
 }
 
-function swapSlideDates(idxA, idxB) {
+async function swapSlideDates(idxA, idxB) {
   const a = AppState.slides[idxA];
   const b = AppState.slides[idxB];
   if (!a || !b) return;
@@ -241,6 +265,7 @@ function swapSlideDates(idxA, idxB) {
   AppState.slides[idxA] = b;
   AppState.slides[idxB] = a;
   renderSlidesList();
+  await pushFullDiningConfig(true);
   showToast('İki slaytın tarihleri ve yerleri değiştirildi.', 'success');
 }
 
@@ -272,17 +297,23 @@ function onSlideDragEnd(e) {
   document.querySelectorAll('.slide-row.dragging').forEach(el => el.classList.remove('dragging'));
 }
 
-function toggleSlideActive(id) {
+async function toggleSlideActive(id) {
   const s = AppState.slides.find(x => x.id === id);
   if (!s) return;
   s.isActive = s.isActive === false;
   renderSlidesList();
+  if (typeof renderYoutubeQuickList === 'function') renderYoutubeQuickList();
+  await pushFullDiningConfig(true);
+  showToast(s.isActive ? `"${s.title}" aktif edildi ve yayına alındı.` : `"${s.title}" devre dışı bırakıldı.`, 'info');
 }
 
-function deleteSlide(id) {
+async function deleteSlide(id) {
   if (!confirm('Bu slaytı listeden kaldırmak istediğinize emin misiniz?')) return;
   AppState.slides = AppState.slides.filter(x => x.id !== id);
   renderSlidesList();
+  if (typeof renderYoutubeQuickList === 'function') renderYoutubeQuickList();
+  await pushFullDiningConfig(true);
+  showToast('Slayt kaldırıldı ve ekranlar güncellendi.', 'success');
 }
 
 function applyDurationToAllSlides() {
@@ -300,6 +331,15 @@ function sortSlidesByDate() {
   });
   renderSlidesList();
   showToast('Slaytlar tarihe göre sıralandı.', 'info');
+}
+
+async function onWeeklySlideControlChanged() {
+  const enabled = document.getElementById('slidesWeeklyEnabledChk')?.checked !== false;
+  const dur = Math.max(5, parseInt(document.getElementById('slidesWeeklyDurationInp')?.value, 10) || 15);
+  if (document.getElementById('cfgShowWeeklySlide')) document.getElementById('cfgShowWeeklySlide').checked = enabled;
+  if (document.getElementById('cfgSlideInterval')) document.getElementById('cfgSlideInterval').value = dur;
+  await pushFullDiningConfig(true);
+  showToast(enabled ? `Haftalık menü süresi ${dur} saniye olarak yayınlandı.` : 'Haftalık menü slaytı döngüden gizlendi.', 'success');
 }
 
 async function saveSlidesToServer() {
@@ -493,21 +533,29 @@ async function submitEmbedSlideModal() {
   showToast(`"${title}" slayt takvimine eklendi.`, 'success');
 }
 
-function convertToEmbeddableUrl(url) {
+function extractYoutubeVideoId(urlStr) {
   try {
-    const u = new URL(url);
-    if (u.hostname.includes('youtube.com')) {
-      const v = u.searchParams.get('v');
-      if (v) return `https://www.youtube.com/embed/${v}?autoplay=1&mute=1&rel=0`;
-      if (u.pathname.startsWith('/live/')) {
-        const id = u.pathname.split('/live/')[1].split('/')[0];
-        return `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&rel=0`;
-      }
+    const raw = (urlStr || '').trim();
+    const u = new URL(raw);
+    const host = u.hostname.replace(/^www\./, '').replace(/^m\./, '');
+    if (host === 'youtu.be') {
+      const id = u.pathname.replace(/^\//, '').split('/')[0];
+      if (id && id.length >= 6) return id;
     }
-    if (u.hostname === 'youtu.be') {
-      const id = u.pathname.replace('/', '');
-      if (id) return `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&rel=0`;
+    if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      const v = u.searchParams.get('v');
+      if (v) return v;
+      const m = u.pathname.match(/^\/(live|embed|shorts|v)\/([A-Za-z0-9_-]{6,})/);
+      if (m) return m[2];
     }
   } catch (e) {}
+  return null;
+}
+
+function convertToEmbeddableUrl(url) {
+  const ytId = extractYoutubeVideoId(url);
+  if (ytId) {
+    return `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&playsinline=1&rel=0`;
+  }
   return url;
 }

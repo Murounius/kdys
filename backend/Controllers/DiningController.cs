@@ -114,7 +114,9 @@ public class DiningController : ControllerBase
         var next1MealPkg = BuildMealPackage(next1Date, next1MealType, next1Menu, allDishes, config);
         var next2MealPkg = BuildMealPackage(next2Date, next2MealType, next2Menu, allDishes, config);
 
-        DateOnly weekBaseDate = activeDate; // Pazar akşamı devir saatinden sonra otomatik yeni haftaya geçer
+        // Haftalık tablo her zaman içinde bulunulan günün (today) haftasını gösterir;
+        // Pazar 22:00'de yeni haftaya zıplayıp Pazar akşam menüsünü kaybetmez.
+        DateOnly weekBaseDate = today;
         if (!string.IsNullOrWhiteSpace(refDate) && DateOnly.TryParse(refDate, out var parsedRef))
         {
             weekBaseDate = parsedRef;
@@ -126,6 +128,17 @@ public class DiningController : ControllerBase
         var rawWeeklyMenus = await _db.DailyMenus
             .Where(m => m.MenuDate >= monday && m.MenuDate <= sunday)
             .ToDictionaryAsync(m => m.MenuDate);
+
+        // Eğer bu haftada hiç menü yoksa ama yarın yeni haftaysa (Pazar 22:00+) yeni haftayı yedek olarak kontrol et
+        if (rawWeeklyMenus.Count == 0 && string.IsNullOrWhiteSpace(refDate) && activeDate > sunday)
+        {
+            int nextDiff = (7 + (activeDate.DayOfWeek - DayOfWeek.Monday)) % 7;
+            monday = activeDate.AddDays(-nextDiff);
+            sunday = monday.AddDays(6);
+            rawWeeklyMenus = await _db.DailyMenus
+                .Where(m => m.MenuDate >= monday && m.MenuDate <= sunday)
+                .ToDictionaryAsync(m => m.MenuDate);
+        }
 
         var trCulture = new System.Globalization.CultureInfo("tr-TR");
         var weeklyMenus = new List<object>();
@@ -209,7 +222,8 @@ public class DiningController : ControllerBase
                 showExternalEmbed = config.ShowExternalEmbed,
                 externalEmbedSlideTitle = config.ExternalEmbedSlideTitle ?? "Duyuru & Haber",
                 weeklyTableFontSize = config.WeeklyTableFontSize,
-                externalEmbedsJson = config.ExternalEmbedsJson ?? "[]"
+                externalEmbedsJson = config.ExternalEmbedsJson ?? "[]",
+                seminarProgramsJson = config.SeminarProgramsJson ?? "[]"
             },
             currentServerTime = nowTurkey.ToString("yyyy-MM-dd HH:mm:ss"),
             activeMeal = activeMealPkg,
@@ -613,6 +627,7 @@ public class DiningController : ControllerBase
         existing.ExternalEmbedSlideTitle = dto.ExternalEmbedSlideTitle ?? existing.ExternalEmbedSlideTitle;
         if (dto.WeeklyTableFontSize.HasValue) existing.WeeklyTableFontSize = dto.WeeklyTableFontSize.Value;
         if (dto.ExternalEmbedsJson != null) existing.ExternalEmbedsJson = dto.ExternalEmbedsJson;
+        if (dto.SeminarProgramsJson != null) existing.SeminarProgramsJson = dto.SeminarProgramsJson;
 
         await _db.SaveChangesAsync();
         await _hub.Clients.All.SendAsync("DiningConfigUpdated");
@@ -950,6 +965,7 @@ public class DiningConfigUpdateDto
     public string? ExternalEmbedSlideTitle { get; set; } = "Duyuru & Haber";
     public int? WeeklyTableFontSize { get; set; }
     public string? ExternalEmbedsJson { get; set; }
+    public string? SeminarProgramsJson { get; set; }
 }
 
 public class SaveMealDto

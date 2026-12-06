@@ -24,11 +24,12 @@
     }
 
     #app {
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      height: 100%;
       display: flex;
       flex-direction: column;
       position: relative;
+      overflow: hidden;
     }
 
     /* ==========================================================================
@@ -415,16 +416,23 @@
     .side-card {
       position: absolute;
       inset: 0;
+      z-index: 1;
       opacity: 0;
-      transition: opacity 0.8s ease-in-out, transform 0.8s ease;
-      transform: scale(0.98);
+      transition: opacity 0.6s ease-in-out, transform 0.6s ease;
+      transform: scale(0.99);
       display: flex;
       flex-direction: column;
       padding: 14px 16px;
       pointer-events: none;
       overflow: hidden;
     }
+    .side-card[data-youtube-id],
+    .side-card[data-livestream] {
+      transition: none !important;
+      transform: none !important;
+    }
     .side-card.active {
+      z-index: 5;
       opacity: 1;
       transform: scale(1);
       pointer-events: auto;
@@ -863,11 +871,12 @@
       text-transform: uppercase;
     }
 
-    /* ÖĞÜN SATIRLARI ARASI BELİRGİN AYRIM */
+    /* ÖĞÜN SATIRLARI ARASI BELİRGİN AYRIM (Her 3 öğün her zaman eşit 1/3 yükseklikte kalır) */
     .wt-meal-row {
       display: flex;
-      flex: 1;
+      flex: 1 1 0;
       min-height: 0;
+      overflow: hidden;
       position: relative;
     }
     .wt-row-breakfast {
@@ -921,7 +930,7 @@
     }
 
     /* GÜN SÜTUNLARI ARASI BELİRGİN AYRIM & KAYDIRMA ÇUBUĞU GİZLEME */
-    .wt-days-row { display: flex; flex: 1; min-width: 0; }
+    .wt-days-row { display: flex; flex: 1; min-width: 0; min-height: 0; height: 100%; }
     .wt-day-col {
       flex: 1;
       min-width: 0;
@@ -971,6 +980,195 @@
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
     }
     .wt-day-col.today .wt-item-name:last-child { border-bottom: none; }
+
+    /* SEMİNER & EĞİTİM PROGRAMI SLAYTI (Yemek Menüsü Tablosu ile Birebir Kurumsal Görünüm) */
+    .sem-slide-shell {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .sem-slide-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 7px 16px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.42), rgba(15, 23, 42, 0.88));
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      flex-shrink: 0;
+    }
+    .sem-slide-banner-title {
+      font-size: 18px;
+      font-weight: 900;
+      color: #f8fafc;
+      letter-spacing: 0.4px;
+      line-height: 1.2;
+    }
+    .sem-slide-banner-sub {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #93c5fd;
+      margin-top: 2px;
+    }
+    .sem-table-body {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* GÜNLER ARASI KURUMSAL RENK TONLARI (Her gün belirgin, göz yormayan ayrı tonda) */
+    .sem-day-tone-0 { --sem-accent: #38bdf8; --sem-head-bg: linear-gradient(180deg, rgba(14, 165, 233, 0.34), rgba(14, 165, 233, 0.14)); --sem-col-bg: rgba(14, 116, 144, 0.13); --sem-row-odd: rgba(12, 34, 54, 0.78); --sem-row-even: rgba(23, 56, 82, 0.72); }
+    .sem-day-tone-1 { --sem-accent: #a78bfa; --sem-head-bg: linear-gradient(180deg, rgba(139, 92, 246, 0.34), rgba(139, 92, 246, 0.14)); --sem-col-bg: rgba(91, 33, 182, 0.13); --sem-row-odd: rgba(24, 21, 56, 0.78); --sem-row-even: rgba(42, 34, 84, 0.72); }
+    .sem-day-tone-2 { --sem-accent: #34d399; --sem-head-bg: linear-gradient(180deg, rgba(16, 185, 129, 0.34), rgba(16, 185, 129, 0.14)); --sem-col-bg: rgba(6, 95, 70, 0.14); --sem-row-odd: rgba(11, 38, 36, 0.78); --sem-row-even: rgba(20, 62, 56, 0.72); }
+    .sem-day-tone-3 { --sem-accent: #60a5fa; --sem-head-bg: linear-gradient(180deg, rgba(59, 130, 246, 0.34), rgba(59, 130, 246, 0.14)); --sem-col-bg: rgba(30, 64, 175, 0.14); --sem-row-odd: rgba(15, 29, 58, 0.78); --sem-row-even: rgba(28, 49, 90, 0.72); }
+    .sem-day-tone-4 { --sem-accent: #f472b6; --sem-head-bg: linear-gradient(180deg, rgba(236, 72, 153, 0.32), rgba(236, 72, 153, 0.12)); --sem-col-bg: rgba(131, 24, 67, 0.13); --sem-row-odd: rgba(44, 18, 38, 0.78); --sem-row-even: rgba(68, 28, 58, 0.72); }
+    .sem-day-tone-5 { --sem-accent: #2dd4bf; --sem-head-bg: linear-gradient(180deg, rgba(20, 184, 166, 0.34), rgba(20, 184, 166, 0.14)); --sem-col-bg: rgba(17, 94, 89, 0.14); --sem-row-odd: rgba(13, 39, 43, 0.78); --sem-row-even: rgba(22, 64, 68, 0.72); }
+    .sem-day-tone-6 { --sem-accent: #fb923c; --sem-head-bg: linear-gradient(180deg, rgba(249, 115, 22, 0.32), rgba(249, 115, 22, 0.12)); --sem-col-bg: rgba(154, 52, 18, 0.13); --sem-row-odd: rgba(46, 26, 16, 0.78); --sem-row-even: rgba(70, 40, 24, 0.72); }
+
+    .sem-header-day {
+      background: var(--sem-head-bg) !important;
+      border-top: 3px solid var(--sem-accent) !important;
+      border-left: 2px solid rgba(148, 163, 184, 0.32) !important;
+      color: #f8fafc !important;
+    }
+    .sem-header-day:first-child { border-left: none !important; }
+    .sem-header-day.today {
+      background: linear-gradient(180deg, rgba(251, 191, 36, 0.42), rgba(245, 158, 11, 0.22)) !important;
+      border-top: 4px solid #fbbf24 !important;
+      border-left: 3px solid #fbbf24 !important;
+      border-right: 3px solid #fbbf24 !important;
+      color: #fef08a !important;
+    }
+
+    .sem-day-col {
+      background: var(--sem-col-bg) !important;
+      border-left: 2px solid rgba(148, 163, 184, 0.3) !important;
+      padding: 8px 9px !important;
+      gap: 6px !important;
+    }
+    .sem-day-col:first-child { border-left: none !important; }
+    .sem-day-col.today {
+      --sem-accent: #fbbf24;
+      --sem-row-odd: rgba(66, 42, 8, 0.74);
+      --sem-row-even: rgba(94, 60, 12, 0.68);
+    }
+
+    /* SATIRLAR ARASI ZEBRA KART TONLAMASI */
+    .sem-session-block {
+      padding: 7px 9px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-left: 3.5px solid var(--sem-accent, #38bdf8);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      flex: 1 1 0;
+      min-height: 0;
+      gap: 3px;
+    }
+    .sem-session-block:nth-child(odd) {
+      background: var(--sem-row-odd, rgba(15, 23, 42, 0.72));
+    }
+    .sem-session-block:nth-child(even) {
+      background: var(--sem-row-even, rgba(30, 41, 59, 0.72));
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+    .sem-session-block.is-break {
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.2), rgba(180, 83, 9, 0.12)) !important;
+      border-color: rgba(251, 191, 36, 0.32) !important;
+      border-left: 3.5px solid #f59e0b !important;
+    }
+    .sem-session-block.live-now {
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.3), rgba(5, 150, 105, 0.18)) !important;
+      border: 1.5px solid #34d399 !important;
+      border-left: 4px solid #10b981 !important;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.28);
+    }
+    .sem-session-time {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--sem-accent, #38bdf8);
+      letter-spacing: 0.3px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .sem-time-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1.5px 7px;
+      border-radius: 5px;
+      background: rgba(0, 0, 0, 0.34);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .wt-day-col.today .sem-session-time {
+      color: #fde047;
+    }
+    .sem-session-title {
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.26;
+      word-break: break-word;
+    }
+    .wt-day-col.today .sem-session-title {
+      color: #fef9c3;
+      font-weight: 800;
+    }
+    .sem-session-meta {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #cbd5e1;
+      opacity: 0.88;
+      line-height: 1.22;
+    }
+    .wt-day-col.today .sem-session-meta {
+      color: #fde68a;
+      opacity: 0.92;
+    }
+    .sem-daily-list {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 10px;
+      padding: 12px 14px;
+      align-content: start;
+      overflow: hidden;
+    }
+    .sem-daily-card {
+      background: rgba(15, 23, 42, 0.68);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-left: 4px solid #38bdf8;
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .sem-daily-card.live-now {
+      border-color: rgba(16, 185, 129, 0.55);
+      border-left-color: #10b981;
+      background: rgba(16, 185, 129, 0.14);
+    }
+    .sem-daily-time-box {
+      min-width: 130px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      font-weight: 900;
+      font-size: 14px;
+      text-align: center;
+      flex-shrink: 0;
+    }
 
     /* TAM EKRAN SLAYT MODU (fullscreen_slideshow) KONTEYNERİ */
     .fullscreen-slideshow-deck {
@@ -1246,21 +1444,78 @@
     }, 3000);
   });
 
-  // 3. Gizli Tıklama Tetikleyicisi (Sol üst logo/başlığa 5 hızlı tıklama kilit modalını açar)
+  // 3. Gizli Tıklama Tetikleyicisi (Sol üst köşeye 5 hızlı dokunuş/tıklama PIN ekranını açar)
   let secretClickCount = 0;
   let secretClickTimer = null;
-  document.addEventListener('click', (e) => {
-    // Ekranın sol üst %18'lik alanına tıklanırsa
-    if (e.clientX < window.innerWidth * 0.18 && e.clientY < window.innerHeight * 0.15) {
+  function handleSecretCornerTap(clientX, clientY) {
+    if (clientX < window.innerWidth * 0.20 && clientY < window.innerHeight * 0.18) {
       secretClickCount++;
       clearTimeout(secretClickTimer);
-      secretClickTimer = setTimeout(() => { secretClickCount = 0; }, 2000);
+      secretClickTimer = setTimeout(() => { secretClickCount = 0; }, 2500);
       if (secretClickCount >= 5) {
         secretClickCount = 0;
         openKioskModal();
       }
     }
+  }
+  document.addEventListener('click', (e) => handleSecretCornerTap(e.clientX, e.clientY));
+
+  // KDYS Masaüstü Uygulaması (Electron) Kiosk Kilit & Şeffaf Dokunmatik Kalkan Senkronizasyonu
+  async function syncDesktopTouchShield() {
+    const shield = document.getElementById('kdysTouchShield');
+    const floatBar = document.getElementById('kdysUnlockedFloatBar');
+    if (window.kdysDesktop && typeof window.kdysDesktop.getKioskLockState === 'function') {
+      try {
+        const locked = await window.kdysDesktop.getKioskLockState();
+        if (shield) shield.style.display = locked ? 'block' : 'none';
+        if (floatBar) floatBar.style.display = locked ? 'none' : 'flex';
+      } catch (e) {}
+    } else {
+      if (shield) shield.style.display = 'none';
+      if (floatBar) floatBar.style.display = 'none';
+    }
+  }
+
+  async function openDesktopLauncherMenu() {
+    if (window.kdysDesktop && typeof window.kdysDesktop.openLauncher === 'function') {
+      await window.kdysDesktop.openLauncher();
+    }
+  }
+
+  if (window.kdysDesktop && typeof window.kdysDesktop.onRequestPinUnlock === 'function') {
+    window.kdysDesktop.onRequestPinUnlock(() => openKioskModal());
+  }
+  window.addEventListener('DOMContentLoaded', () => {
+    const shield = document.getElementById('kdysTouchShield');
+    if (shield) {
+      shield.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        handleSecretCornerTap(e.clientX, e.clientY);
+      });
+    }
+    syncDesktopTouchShield();
   });
+
+  async function unlockDesktopKioskMode() {
+    if (window.kdysDesktop && typeof window.kdysDesktop.setKioskLock === 'function') {
+      await window.kdysDesktop.setKioskLock(false);
+      await syncDesktopTouchShield();
+    } else if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+    closeKioskModal();
+  }
+
+  async function relockDesktopKioskMode() {
+    if (window.kdysDesktop && typeof window.kdysDesktop.setKioskLock === 'function') {
+      await window.kdysDesktop.setKioskLock(true);
+      await syncDesktopTouchShield();
+    } else if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+    closeKioskModal();
+  }
 
   // 4. PIN ve Menü İşlemleri
   function getKioskPin() {
@@ -1366,6 +1621,26 @@
     }
   }
 
+  function isCurrentScreenDining() {
+    if (urlParams.get('noMenu') === '1') return false;
+    const sType = (window.kioskScreenType || '').toLowerCase();
+    return (deviceCode && deviceCode.includes('DINE')) || sType === 'dininghall';
+  }
+
+  function isCurrentScreenConference() {
+    const sType = (window.kioskScreenType || '').toLowerCase();
+    return (deviceCode && (deviceCode.includes('LECTERN') || deviceCode.includes('DESK') || deviceCode.includes('CONF')))
+      || sType === 'lectern' || sType === 'conferencelectern' || sType === 'conferencedesk';
+  }
+
+  function isItemAllowedOnCurrentScreen(item, hideMenu) {
+    const target = String(item?.targetScreen || 'ALL').trim();
+    if (!target || target === 'ALL') return true;
+    if (target === 'DINING_ONLY') return !hideMenu;
+    if (target === 'GENERAL_ONLY') return !!hideMenu;
+    return target.toUpperCase() === String(deviceCode || '').toUpperCase();
+  }
+
   // Ekran İçeriğini Getir
   async function loadScreenContent() {
     if (!deviceCode) {
@@ -1375,14 +1650,15 @@
 
     try {
       const sType = (window.kioskScreenType || '').toLowerCase();
-      if (deviceCode.includes('DINE') || sType === 'dininghall') {
-        await renderDiningScreen();
+      if (isCurrentScreenDining()) {
+        await renderDiningScreen({ hideMenu: false });
       } else if (deviceCode.includes('LECTERN') || sType === 'lectern' || sType === 'conferencelectern') {
         await renderLecternScreen();
       } else if (deviceCode.includes('DESK') || deviceCode.includes('CONF') || sType === 'conferencedesk') {
         await renderDeskScreen();
       } else {
-        await renderMediaPlaylistScreen();
+        // Genel / Lobi / Koridor / Seminer Ekranı: Yemek menüsü olmadan Seminer + Canlı Yayın + YouTube + Slaytlar
+        await renderDiningScreen({ hideMenu: true });
       }
     } catch (err) {
       console.warn("Ekran yükleme hatası:", err);
@@ -1390,13 +1666,14 @@
   }
 
   // ============================================================================
-  // YEMEKHANE EKRANI RENDER MOTORU (Alerjen, Logo, Yan Bölüm Video/Afiş Destekli)
+  // YEMEKHANE & GENEL YAYIN EKRANI RENDER MOTORU
   // ============================================================================
   let lastRenderedDiningDataJson = '';
-  async function renderDiningScreen() {
+  async function renderDiningScreen(opts = {}) {
+    const hideMenu = typeof opts.hideMenu === 'boolean' ? opts.hideMenu : !isCurrentScreenDining();
     let data = null;
     try {
-      const res = await fetch(`${apiBase}/api/dining/screen-data?deviceCode=${deviceCode}`);
+      const res = await fetch(`${apiBase}/api/dining/screen-data?deviceCode=${encodeURIComponent(deviceCode)}`);
       if (res.ok) {
         data = await res.json();
         localStorage.setItem(`kdys_cache_${deviceCode}`, JSON.stringify(data));
@@ -1416,14 +1693,22 @@
       document.getElementById('offlineBadge').style.display = 'block';
     }
 
-    const currentJson = JSON.stringify(data);
+    // currentServerTime her saniye değiştiği için karşılaştırmadan hariç tutulur (aksi halde her 30 sn'de slayt sıfırlanır!)
+    const currentJson = JSON.stringify({
+      hideMenu,
+      config: data.config,
+      activeMeal: hideMenu ? null : data.activeMeal,
+      nextMeals: hideMenu ? null : data.nextMeals,
+      weeklyMenus: hideMenu ? null : data.weeklyMenus,
+      announcements: data.announcements
+    });
     if (currentJson === lastRenderedDiningDataJson) {
-      return; // Veri değişmediyse DOM'u ve slayt döngüsünü sıfırlama
+      return; // Gerçek içerik değişmediyse DOM'u ve slayt döngüsünü sıfırlama
     }
     lastRenderedDiningDataJson = currentJson;
 
     window.diningConfig = data.config || {};
-    renderDiningHtml(data);
+    renderDiningHtml(data, hideMenu);
   }
 
   // Türkçe Yemek İsimleri Otomatik Karakter ve İmla Düzeltici (Örn: "SIMIT" -> "Simit")
@@ -1543,6 +1828,254 @@
     </div>`;
   }
 
+  // ============================================================================
+  // SEMİNER & EĞİTİM PROGRAMI SLAYT MOTORU (Yemek Menüsü Tablosu Görünümünde)
+  // ============================================================================
+  function escapePlayerHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function formatPlayerSeminarDayHeader(d) {
+    if (d.date && /^\d{4}-\d{2}-\d{2}$/.test(d.date)) {
+      const [y, m, day] = d.date.split('-').map(Number);
+      const dt = new Date(y, m - 1, day);
+      return dt.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', weekday: 'long' });
+    }
+    return d.dayLabel || 'Program Günü';
+  }
+
+  function isSessionLiveRightNow(timeStr, isTodayCol) {
+    if (!isTodayCol || !timeStr) return false;
+    const m = timeStr.match(/(\d{1,2})[:.](\d{2})\s*[-–]\s*(\d{1,2})[:.](\d{2})/);
+    if (!m) return false;
+    const now = new Date();
+    const curMin = now.getHours() * 60 + now.getMinutes();
+    const startMin = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    const endMin = parseInt(m[3], 10) * 60 + parseInt(m[4], 10);
+    return curMin >= startMin && curMin <= endMin;
+  }
+
+  function isSeminarProgramVisibleToday(prog) {
+    if (!prog || prog.isActive === false) return false;
+    const validDays = (prog.days || []).filter(d => Array.isArray(d.sessions) && d.sessions.some(s => (s.title || '').trim() || (s.time || '').trim()));
+    if (validDays.length === 0) return false;
+
+    const todayIso = getPlayerTodayIso();
+    const mode = prog.scheduleMode || 'only_program_days';
+    if (mode === 'always') return true;
+
+    const dated = validDays.map(d => d.date).filter(Boolean).sort();
+    if (mode === 'date_range') {
+      if (dated.length === 0) return true;
+      return todayIso >= dated[0] && todayIso <= dated[dated.length - 1];
+    }
+
+    // Varsayılan: only_program_days — yalnızca programın tanımlı olduğu günlerde göster
+    if (dated.length > 0) {
+      return dated.includes(todayIso);
+    }
+    return true;
+  }
+
+  function buildSeminarProgramSlideHtml(prog, cfg) {
+    const todayIso = getPlayerTodayIso();
+    const validDays = (prog.days || []).filter(d => Array.isArray(d.sessions) && d.sessions.some(s => (s.title || '').trim() || (s.time || '').trim()));
+    const fontSize = parseInt(prog.fontSize, 10) || parseInt(cfg?.weeklyTableFontSize, 10) || 15;
+    const dated = validDays.map(d => d.date).filter(Boolean).sort();
+
+    let rangeBadge = `${validDays.length} Günlük Program`;
+    if (dated.length === 1) {
+      rangeBadge = formatPlayerSeminarDayHeader({ date: dated[0] });
+    } else if (dated.length > 1) {
+      const f = (iso) => {
+        const [y, m, dd] = iso.split('-').map(Number);
+        return new Date(y, m - 1, dd).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' });
+      };
+      rangeBadge = `📅 ${f(dated[0])} – ${f(dated[dated.length - 1])} (${validDays.length} Gün)`;
+    }
+
+    const bannerHtml = `
+      <div class="sem-slide-banner">
+        <div style="min-width:0;">
+          <div class="sem-slide-banner-title">${escapePlayerHtml(prog.title || 'Seminer Programı')}</div>
+          ${prog.subtitle ? `<div class="sem-slide-banner-sub">${escapePlayerHtml(prog.subtitle)}</div>` : ''}
+        </div>
+      </div>
+    `;
+
+    const todayDayObj = validDays.find(d => d.date === todayIso);
+    const useDailyFocus = (prog.displayStyle === 'daily_focus' && todayDayObj) || (validDays.length === 1);
+
+    if (useDailyFocus) {
+      const targetDay = todayDayObj || validDays[0];
+      const isTodayCol = targetDay.date === todayIso;
+      const cardsHtml = (targetDay.sessions || []).map(s => {
+        const live = isSessionLiveRightNow(s.time, isTodayCol);
+        const metaParts = [s.speaker, s.location].filter(Boolean).map(escapePlayerHtml);
+        return `
+          <div class="sem-daily-card${live ? ' live-now' : ''}">
+            ${s.time ? `<div class="sem-daily-time-box">${escapePlayerHtml(s.time)}${live ? '<div style="font-size:10px; color:#34d399; margin-top:2px;">● ŞU AN</div>' : ''}</div>` : ''}
+            <div style="min-width:0; flex:1;">
+              <div class="sem-session-title" style="font-size:${Math.min(fontSize + 4, 24)}px;">${escapePlayerHtml(s.title || '')}</div>
+              ${metaParts.length > 0 ? `<div class="sem-session-meta" style="font-size:${Math.max(fontSize - 1, 13)}px; margin-top:4px;">${metaParts.join(' • ')}</div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="sem-slide-shell">
+          ${bannerHtml}
+          <div class="main-zone-weekly-table">
+            <div class="wt-header-row">
+              <div class="wt-header-day${isTodayCol ? ' today' : ''}" style="border-left:none; font-size:16px;">
+                ${isTodayCol ? '<span class="wt-today-pill">★ BUGÜNÜN AKIŞI</span>' : ''}
+                <span>${escapePlayerHtml(formatPlayerSeminarDayHeader(targetDay))}</span>
+              </div>
+            </div>
+            <div class="sem-daily-list">${cardsHtml}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ÇOK GÜNLÜ / HAFTALIK TABLO (Günler ve Satırlar Arası Belirgin Kurumsal Tonlar)
+    const isBreakSession = (title) => {
+      const t = String(title || '').toLocaleLowerCase('tr-TR');
+      return /(öğle yemeği|yemek arası|çay|kahve|ikram|\bara\b|mola|dinlenme|serbest zaman)/.test(t);
+    };
+
+    const headerCols = validDays.map((d, dIdx) => {
+      const isToday = d.date === todayIso;
+      const toneCls = `sem-day-tone-${dIdx % 7}`;
+      return `<div class="wt-header-day sem-header-day ${toneCls}${isToday ? ' today' : ''}">
+        ${isToday ? '<span class="wt-today-pill">★ BUGÜN</span>' : ''}
+        <span>${escapePlayerHtml(formatPlayerSeminarDayHeader(d))}</span>
+      </div>`;
+    }).join('');
+
+    // Yoğunluğa göre otomatik başlangıç ölçeği (sonrasında fitAllTablesToViewport tam sığdırır)
+    const maxSessions = Math.max(1, ...validDays.map(d => (d.sessions || []).length));
+    const autoFontSize = maxSessions >= 9 ? Math.min(fontSize, 11.5)
+      : maxSessions >= 7 ? Math.min(fontSize, 12.5)
+      : maxSessions >= 5 ? Math.min(fontSize, 13.5)
+      : fontSize;
+    const autoPadY = maxSessions >= 8 ? 3 : (maxSessions >= 6 ? 4 : 6);
+    const autoGap = maxSessions >= 8 ? 3 : (maxSessions >= 6 ? 4 : 6);
+
+    const dayCols = validDays.map((d, dIdx) => {
+      const isToday = d.date === todayIso;
+      const toneCls = `sem-day-tone-${dIdx % 7}`;
+      const sessionsHtml = (d.sessions || []).map(s => {
+        const live = isSessionLiveRightNow(s.time, isToday);
+        const brk = !live && isBreakSession(s.title);
+        const metaParts = [s.speaker, s.location].filter(Boolean).map(escapePlayerHtml);
+        return `
+          <div class="sem-session-block${brk ? ' is-break' : ''}${live ? ' live-now' : ''}" style="padding:${autoPadY}px 8px;">
+            ${s.time ? `<div class="sem-session-time" style="font-size:${Math.max(autoFontSize - 2.5, 9.5)}px;"><span class="sem-time-pill">${escapePlayerHtml(s.time)}</span>${live ? '<span style="color:#34d399; font-size:10px; font-weight:900;">● ŞU AN</span>' : ''}</div>` : ''}
+            <div class="sem-session-title" style="font-size:${autoFontSize}px;">${escapePlayerHtml(s.title || '')}</div>
+            ${metaParts.length > 0 ? `<div class="sem-session-meta" style="font-size:${Math.max(autoFontSize - 2, 9.5)}px;">${metaParts.join(' • ')}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+      return `<div class="wt-day-col sem-day-col ${toneCls}${isToday ? ' today' : ''}" style="gap:${autoGap}px !important; padding:6px 7px !important;">${sessionsHtml}</div>`;
+    }).join('');
+
+    return `
+      <div class="sem-slide-shell" data-autofit-seminar="1">
+        ${bannerHtml}
+        <div class="main-zone-weekly-table" style="min-height:0;">
+          <div class="wt-header-row">
+            ${headerCols}
+          </div>
+          <div class="sem-table-body">
+            <div class="wt-days-row">${dayCols}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // Seminer ve Yemek Menüsü tablolarını ekrana %100 otomatik sığdır (taşma/kesilme olmaz)
+  function fitAllTablesToViewport() {
+    // 1. Seminer sütunlarını kontrol et ve taşan varsa kademeli küçült
+    document.querySelectorAll('.sem-slide-shell[data-autofit-seminar="1"]').forEach(shell => {
+      const cols = Array.from(shell.querySelectorAll('.sem-day-col'));
+      if (cols.length === 0 || cols[0].clientHeight < 60) return;
+
+      const hasOverflow = () => cols.some(c => c.scrollHeight > c.clientHeight + 2);
+      if (!hasOverflow()) return;
+
+      let step = 0;
+      while (hasOverflow() && step < 12) {
+        step++;
+        const scale = Math.max(0.62, 1 - step * 0.04);
+        cols.forEach(col => {
+          col.style.setProperty('gap', Math.max(2, Math.round(5 * scale)) + 'px', 'important');
+          col.style.setProperty('padding', Math.max(3, Math.round(6 * scale)) + 'px 6px', 'important');
+          col.querySelectorAll('.sem-session-block').forEach(b => {
+            b.style.padding = `${Math.max(2, Math.round(5 * scale))}px 6px`;
+            b.style.gap = `${Math.max(1, Math.round(2 * scale))}px`;
+          });
+          col.querySelectorAll('.sem-session-title').forEach(t => {
+            const cur = parseFloat(getComputedStyle(t).fontSize) || 13;
+            t.style.fontSize = Math.max(9.5, cur - 0.7) + 'px';
+            t.style.lineHeight = '1.15';
+          });
+          col.querySelectorAll('.sem-session-time, .sem-session-meta').forEach(m => {
+            const cur = parseFloat(getComputedStyle(m).fontSize) || 11;
+            m.style.fontSize = Math.max(8.5, cur - 0.5) + 'px';
+            m.style.lineHeight = '1.1';
+          });
+        });
+      }
+    });
+
+    // 2. Yemek menüsü hücrelerinde taşma varsa satır içi boşluğu ve fontu hafifçe sıkıştır
+    document.querySelectorAll('.main-zone-weekly-table .wt-meal-row .wt-day-col').forEach(col => {
+      if (col.clientHeight < 30) return;
+      let guard = 0;
+      while (col.scrollHeight > col.clientHeight + 2 && guard < 8) {
+        guard++;
+        col.querySelectorAll('.wt-item-name').forEach(it => {
+          const cur = parseFloat(getComputedStyle(it).fontSize) || 14;
+          it.style.fontSize = Math.max(10.5, cur - 0.8) + 'px';
+          it.style.padding = '1.5px 0';
+          it.style.lineHeight = '1.12';
+        });
+      }
+    });
+  }
+  // 2K / 4K TV'lerde (Windows %100 ölçeklemede 3840x2160 vb.) görüntünün ekranın yarısında küçük kalmasını önle
+  function syncHiDpiViewportZoom() {
+    const appEl = document.getElementById('app');
+    if (!appEl) return;
+    const w = window.innerWidth || document.documentElement.clientWidth || 1920;
+    const h = window.innerHeight || document.documentElement.clientHeight || 1080;
+
+    if (w > 1980 && h > 1120) {
+      const scale = Math.min(w / 1920, h / 1080);
+      appEl.style.width = Math.round(w / scale) + 'px';
+      appEl.style.height = Math.round(h / scale) + 'px';
+      appEl.style.transformOrigin = 'top left';
+      appEl.style.transform = `scale(${scale})`;
+    } else {
+      appEl.style.width = '100%';
+      appEl.style.height = '100%';
+      appEl.style.transformOrigin = '';
+      appEl.style.transform = '';
+    }
+  }
+  syncHiDpiViewportZoom();
+  window.addEventListener('resize', () => {
+    syncHiDpiViewportZoom();
+    setTimeout(fitAllTablesToViewport, 120);
+  });
+
   // Yemekhane Ekranı Tarihli Slayt Kontrolü (Ramazan vb. 30+ Günlük Planlama)
   function getPlayerTodayIso() {
     const n = new Date();
@@ -1563,6 +2096,27 @@
     return true;
   }
 
+  function normalizeEmbedSrcForPlayer(srcUrl) {
+    try {
+      const u = new URL(srcUrl);
+      const host = u.hostname.replace(/^www\./, '').replace(/^m\./, '');
+      let ytId = null;
+      if (host === 'youtu.be') {
+        ytId = u.pathname.replace(/^\//, '').split('/')[0];
+      } else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+        ytId = u.searchParams.get('v');
+        if (!ytId) {
+          const m = u.pathname.match(/^\/(live|embed|shorts|v)\/([A-Za-z0-9_-]{6,})/);
+          if (m) ytId = m[2];
+        }
+      }
+      if (ytId) {
+        return `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&playsinline=1&rel=0`;
+      }
+    } catch (e) {}
+    return srcUrl;
+  }
+
   function buildEmbedIframeHtml(rawHtml) {
     const trimmed = (rawHtml || '').trim();
     if (!trimmed) return '';
@@ -1575,31 +2129,239 @@
     }
     const iframeSrcMatch = trimmed.match(/<iframe[^>]+src="([^"]+)"/i);
     if (iframeSrcMatch) {
-      return `<iframe src="${iframeSrcMatch[1]}" width="100%" height="100%" frameborder="0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen style="display:block; background:#000; min-height:0; height:100%;"></iframe>`;
+      const safeSrc = normalizeEmbedSrcForPlayer(iframeSrcMatch[1]);
+      return `<iframe src="${safeSrc}" width="100%" height="100%" frameborder="0" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="no-referrer-when-downgrade" allowfullscreen style="display:block; background:#000; min-height:0; height:100%;"></iframe>`;
+    }
+    if (/^https?:\/\//i.test(trimmed)) {
+      const safeSrc = normalizeEmbedSrcForPlayer(trimmed);
+      return `<iframe src="${safeSrc}" width="100%" height="100%" frameborder="0" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="no-referrer-when-downgrade" allowfullscreen style="display:block; background:#000; min-height:0; height:100%;"></iframe>`;
     }
     return `<iframe srcdoc="${trimmed.replace(/"/g, '&quot;').replace(/'/g, '&#39;')}" sandbox="allow-scripts allow-same-origin allow-popups" width="100%" height="100%" frameborder="0" style="display:block; background:#fff; min-height:0; height:100%;"></iframe>`;
   }
 
+  function extractPlayerYoutubeId(rawStr) {
+    if (!rawStr) return null;
+    const text = String(rawStr);
+    const srcMatch = text.match(/src=["']([^"']+)["']/i);
+    const candidate = srcMatch ? srcMatch[1] : text.trim();
+    try {
+      const u = new URL(candidate);
+      const host = u.hostname.replace(/^www\./, '').replace(/^m\./, '');
+      if (host === 'youtu.be') {
+        const id = u.pathname.replace(/^\//, '').split('/')[0];
+        if (id && id.length >= 6) return id;
+      } else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+        const v = u.searchParams.get('v');
+        if (v) return v;
+        const m = u.pathname.match(/^\/(live|embed|shorts|v)\/([A-Za-z0-9_-]{6,})/);
+        if (m) return m[2];
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function activateYoutubeSlide(el) {
+    if (!el) return;
+    const ytId = el.getAttribute('data-youtube-id');
+    if (!ytId) return;
+
+    // 1. Android / Google TV Uygulaması: Native YouTube tam ekran katmanı
+    if (window.KdysAndroid && typeof window.KdysAndroid.openNativeYoutube === 'function') {
+      try { window.KdysAndroid.openNativeYoutube(ytId); } catch (e) {}
+      return;
+    }
+
+    const hostBox = el.querySelector('.kdys-yt-host');
+    if (!hostBox) return;
+
+    // 2. Windows KDYS Masaüstü Uygulaması (Electron): <webview> bir kez açılır, slayt değişiminde kapanmaz!
+    if (window.kdysDesktop && window.kdysDesktop.isDesktopApp) {
+      let wv = hostBox.querySelector('webview');
+      if (wv && wv.dataset.ytId === ytId) {
+        // Zaten arka planda akıyor: anında sesini aç ve oynatmaya devam et (0 ms geçiş, baştan yükleme yok!)
+        try {
+          if (typeof wv.setAudioMuted === 'function') wv.setAudioMuted(false);
+          wv.executeJavaScript(`(function(){ const v=document.querySelector('video'); if(v){ v.muted=false; v.volume=1; if(v.paused) v.play().catch(()=>{}); } })();`).catch(() => {});
+        } catch (e) {}
+        return;
+      }
+
+      hostBox.innerHTML = '';
+      wv = document.createElement('webview');
+      wv.dataset.ytId = ytId;
+      wv.dataset.reloadCount = '0';
+      wv.setAttribute('src', `https://www.youtube.com/watch?v=${ytId}`);
+      wv.setAttribute('partition', 'persist:kdys-yt');
+      wv.setAttribute('useragent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
+      wv.setAttribute('webpreferences', 'backgroundThrottling=no, autoplayPolicy=no-user-gesture-required');
+      wv.setAttribute('allowpopups', '');
+      wv.style.cssText = 'width:100%; height:100%; display:flex; background:#000;';
+
+      // Takılma / siyah ekran / çökme durumunda otomatik kurtarma
+      let lastAutoReloadAt = 0;
+      const safeReloadWebview = (reason) => {
+        const now = Date.now();
+        if (now - lastAutoReloadAt < 12000) return;
+        lastAutoReloadAt = now;
+        console.warn('[KDYS YouTube Watchdog] Yenileniyor:', reason);
+        try {
+          if (typeof wv.loadURL === 'function') {
+            wv.loadURL(`https://www.youtube.com/watch?v=${ytId}`);
+          } else if (typeof wv.reload === 'function') {
+            wv.reload();
+          }
+        } catch (e) {}
+      };
+
+      wv.addEventListener('console-message', (ev) => {
+        if (ev && typeof ev.message === 'string' && ev.message.includes('__KDYS_YT_STALLED__')) {
+          safeReloadWebview(ev.message);
+        }
+      });
+      wv.addEventListener('render-process-gone', () => safeReloadWebview('render-process-gone'));
+      wv.addEventListener('did-fail-load', (ev) => {
+        if (ev && ev.isMainFrame && ev.errorCode !== -3) {
+          setTimeout(() => safeReloadWebview('did-fail-load:' + ev.errorCode), 3000);
+        }
+      });
+
+      wv.addEventListener('dom-ready', () => {
+        try {
+          const isCurrentlyActive = el.classList.contains('active');
+          if (typeof wv.setAudioMuted === 'function') wv.setAudioMuted(!isCurrentlyActive);
+          wv.insertCSS(`
+            html, body { overflow: hidden !important; background: #000 !important; margin: 0 !important; padding: 0 !important; }
+            ytd-masthead, #masthead-container, #secondary, #below, #comments, #chat, ytd-mini-guide-renderer, tp-yt-app-drawer, .ytp-chrome-top, .ytp-pause-overlay, .ytp-watermark, ytd-popup-container { display: none !important; }
+            ytd-watch-flexy, #columns, #primary, #primary-inner, #player, #player-container-outer, #player-container-inner, #player-container, #movie_player, .html5-video-player {
+              position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-width: 100vw !important; max-height: 100vh !important; margin: 0 !important; padding: 0 !important; z-index: 9999 !important; background: #000 !important;
+            }
+            video.html5-main-video { width: 100vw !important; height: 100vh !important; left: 0 !important; top: 0 !important; object-fit: contain !important; visibility: visible !important; opacity: 1 !important; }
+          `);
+          wv.executeJavaScript(`
+            (function(){
+              if (window.__kdysYtGuard) return;
+              window.__kdysYtGuard = true;
+              let lastTime = -1;
+              let stallTicks = 0;
+
+              const kickPlay = () => {
+                const v = document.querySelector('video');
+                if (v) {
+                  v.muted = false;
+                  v.volume = 1;
+                  if (v.paused) {
+                    v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+                  }
+                }
+                const skipBtn = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern');
+                if (skipBtn) skipBtn.click();
+                const confirmBtn = document.querySelector('yt-confirm-dialog-renderer #confirm-button button, .ytp-confirm-button');
+                if (confirmBtn) confirmBtn.click();
+              };
+
+              kickPlay();
+              setInterval(() => {
+                kickPlay();
+                const errEl = document.querySelector('.ytp-error, .ytp-error-content-wrap');
+                if (errEl && errEl.offsetParent !== null) {
+                  console.log('__KDYS_YT_STALLED__:ytp-error');
+                  return;
+                }
+                const v = document.querySelector('video');
+                if (!v) {
+                  stallTicks++;
+                  if (stallTicks >= 8) { stallTicks = 0; console.log('__KDYS_YT_STALLED__:no-video'); }
+                  return;
+                }
+                const cur = v.currentTime;
+                if (cur === lastTime || v.readyState < 2 || v.videoWidth === 0) {
+                  stallTicks++;
+                  if (stallTicks === 4) {
+                    // Önce canlı uca (live edge) zıpla ve tekrar oynat
+                    const liveBtn = document.querySelector('.ytp-live-badge');
+                    if (liveBtn) liveBtn.click();
+                    try {
+                      if (v.buffered && v.buffered.length > 0) {
+                        const end = v.buffered.end(v.buffered.length - 1);
+                        if (isFinite(end) && end > 1) v.currentTime = Math.max(0, end - 0.5);
+                      }
+                    } catch (e) {}
+                    v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+                  } else if (stallTicks >= 8) {
+                    // 16 saniye boyunca hiç kare ilerlemediyse sayfayı tazele
+                    stallTicks = 0;
+                    console.log('__KDYS_YT_STALLED__:frozen-time=' + cur + ',rs=' + v.readyState);
+                  }
+                } else {
+                  lastTime = cur;
+                  stallTicks = 0;
+                }
+              }, 2000);
+            })();
+          `).catch(() => {});
+        } catch (e) {}
+      });
+      hostBox.appendChild(wv);
+      return;
+    }
+
+    // 3. Normal Web Tarayıcı (Chrome/Edge): standart embed iframe (varsa yeniden yükleme!)
+    if (!hostBox.querySelector('iframe')) {
+      hostBox.innerHTML = `<iframe src="https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&playsinline=1&rel=0" width="100%" height="100%" frameborder="0" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="no-referrer-when-downgrade" allowfullscreen style="display:block; background:#000; width:100%; height:100%;"></iframe>`;
+    }
+  }
+
+  function deactivateYoutubeSlide(el) {
+    if (window.KdysAndroid && typeof window.KdysAndroid.closeNativeYoutube === 'function') {
+      try { window.KdysAndroid.closeNativeYoutube(); } catch (e) {}
+    }
+    if (!el) return;
+    const hostBox = el.querySelector('.kdys-yt-host');
+    if (!hostBox) return;
+
+    // Electron webview'ı SİLME: arka planda canlı akmaya devam etsin, sadece menü gösterilirken sesini kıs!
+    const wv = hostBox.querySelector('webview');
+    if (wv) {
+      try {
+        if (typeof wv.setAudioMuted === 'function') wv.setAudioMuted(true);
+      } catch (e) {}
+      return;
+    }
+  }
+
   function buildUnifiedSlideEntry(m, slideId, isFirst, defaultInterval) {
     const slideDur = parseInt(m.durationSeconds, 10) || parseInt(defaultInterval, 10) || 15;
+    const waitEndAttr = (m.waitForEnd === true || (m.type === 'video' && m.waitForEnd !== false)) ? 'true' : 'false';
     if (m.type === 'livestream') {
       const ch = (m.streamId || 'canli-1').trim();
       return {
         id: slideId,
         html: `
-          <div class="side-card ${isFirst ? 'active' : ''}" id="${slideId}" data-duration="${slideDur}" data-livestream="${ch}" style="padding:0; overflow:hidden; background:#000; position:relative;">
+          <div class="side-card ${isFirst ? 'active' : ''}" id="${slideId}" data-duration="${slideDur}" data-wait-end="${waitEndAttr}" data-livestream="${ch}" style="padding:0; overflow:hidden; background:#000; position:relative;">
+            <video class="kdys-live-video" data-stream-id="${ch}" autoplay muted playsinline style="width:100%; height:100%; object-fit:contain; background:#000; display:none;"></video>
             <img class="kdys-live-img" data-stream-id="${ch}" alt="${m.title || 'Canlı Yayın'}" style="width:100%; height:100%; object-fit:contain; background:#000;" />
             <div style="position:absolute; top:14px; left:16px; background:rgba(192,57,43,0.92); color:#fff; font-size:12px; font-weight:800; padding:4px 10px; border-radius:6px; letter-spacing:0.6px;">● CANLI • ${m.title || ch}</div>
           </div>
         `
       };
     }
-    if (m.type === 'embed' && m.html) {
+    if (m.type === 'embed' && (m.html || m.url)) {
+      const ytId = extractPlayerYoutubeId(m.url) || extractPlayerYoutubeId(m.html);
+      if (ytId) {
+        return {
+          id: slideId,
+          html: `
+            <div class="side-card ${isFirst ? 'active' : ''}" id="${slideId}" data-duration="${slideDur}" data-wait-end="${waitEndAttr}" data-youtube-id="${ytId}" style="padding:0; overflow:hidden; background:#000; position:relative;">
+              <div class="kdys-yt-host" style="width:100%; height:100%; background:#000;"></div>
+            </div>
+          `
+        };
+      }
       return {
         id: slideId,
         html: `
-          <div class="side-card ${isFirst ? 'active' : ''}" id="${slideId}" data-duration="${slideDur}" style="padding:0; overflow:hidden; background:#000;">
-            ${buildEmbedIframeHtml(m.html)}
+          <div class="side-card ${isFirst ? 'active' : ''}" id="${slideId}" data-duration="${slideDur}" data-wait-end="${waitEndAttr}" style="padding:0; overflow:hidden; background:#000;">
+            ${buildEmbedIframeHtml(m.html || m.url)}
           </div>
         `
       };
@@ -1607,12 +2369,13 @@
     if (!m.url) return null;
     const safeUrl = m.url.startsWith('data:') ? m.url : m.url.replace(/#/g, '%23');
     const isVideo = m.type === 'video' || (m.url && (m.url.includes('.mp4') || m.url.includes('.webm')));
+    const vidWaitAttr = (isVideo && m.waitForEnd !== false) ? 'true' : 'false';
     return {
       id: slideId,
       html: `
-        <div class="side-card ${isFirst ? 'active' : ''}" id="${slideId}" data-duration="${slideDur}" style="padding:0; overflow:hidden; background:#000;">
+        <div class="side-card ${isFirst ? 'active' : ''}" id="${slideId}" data-duration="${slideDur}" data-wait-end="${vidWaitAttr}" style="padding:0; overflow:hidden; background:#000;">
           ${isVideo
-            ? `<video src="${safeUrl}" autoplay muted playsinline style="width:100%; height:100%; object-fit:contain; background:#000;"></video>`
+            ? `<video class="kdys-slide-video" src="${safeUrl}" autoplay muted playsinline style="width:100%; height:100%; object-fit:contain; background:#000;"></video>`
             : `<img src="${safeUrl}" alt="${m.title || 'Afiş'}" style="width:100%; height:100%; object-fit:contain; background:#000;" onerror="this.style.opacity='0.2'" />`}
         </div>
       `
@@ -1621,7 +2384,7 @@
 
   let lastRenderedDiningDayIso = getPlayerTodayIso();
 
-  function renderDiningHtml(data) {
+  function renderDiningHtml(data, hideMenu = false) {
     lastRenderedDiningDayIso = getPlayerTodayIso();
     const contentDiv = document.getElementById('screenContent');
     const cfg = data.config || {};
@@ -1668,6 +2431,17 @@
           : cfg.externalEmbedsJson;
       } catch(e) {}
     }
+
+    // Seminer ve Eğitim Programları (Görsel / PDF'ten okunan çok günlük programlar)
+    let seminarProgramsList = [];
+    if (cfg.seminarProgramsJson) {
+      try {
+        seminarProgramsList = typeof cfg.seminarProgramsJson === 'string'
+          ? JSON.parse(cfg.seminarProgramsJson)
+          : cfg.seminarProgramsJson;
+      } catch (e) {}
+    }
+    if (!Array.isArray(seminarProgramsList)) seminarProgramsList = [];
     if (externalEmbedList.length === 0 && cfg.showExternalEmbed === true && cfg.externalEmbedHtml && cfg.externalEmbedHtml.trim().length > 0) {
       externalEmbedList.push({
         id: 'embed_legacy',
@@ -1694,27 +2468,43 @@
       </footer>
     ` : '';
 
-    // Ana Görüntü Modu: 'fullscreen_slideshow' (Tam Ekran Slayt) | 'weekly_table' (Bölünmüş Haftalık) | 'daily' (Bölünmüş Günlük)
-    const mainZoneMode = cfg.mainZoneDisplayMode || 'fullscreen_slideshow';
-    const isWeeklyEnabled = (cfg.showWeeklySummaryInSideZone === true || (cfg.showWeeklySummaryInSideZone !== false && cfg.showWeeklySummaryInSideZone !== 'false'));
+    // Ana Görüntü Modu: Yemeksiz genel ekranlarda daima Tam Ekran Slayt Döngüsü çalışır
+    const mainZoneMode = hideMenu ? 'fullscreen_slideshow' : (cfg.mainZoneDisplayMode || 'fullscreen_slideshow');
+    const isWeeklyEnabled = !hideMenu && (cfg.showWeeklySummaryInSideZone === true || (cfg.showWeeklySummaryInSideZone !== false && cfg.showWeeklySummaryInSideZone !== 'false'));
     const isAnnounceEnabled = (cfg.showAnnouncementsInSideZone === true);
 
     const activeSideSlides = [];
 
     if (mainZoneMode === 'fullscreen_slideshow') {
       // =========================================================================
-      // MOD 1: TAM EKRAN SLAYT MODU (Ekran bölünmez; Haftalık Tablo, Video, Afiş, Duyuru tam ekran döner)
+      // MOD 1: TAM EKRAN SLAYT MODU (Yemekhane veya Yemeksiz Genel/Seminer Ekranı)
       // =========================================================================
       if (isWeeklyEnabled) {
+        const weeklyDur = parseInt(cfg.sideZoneSlideIntervalSeconds, 10) || 15;
         activeSideSlides.push({
           id: 'fsSlide_weekly',
           html: `
-            <div class="side-card ${activeSideSlides.length === 0 ? 'active' : ''}" id="fsSlide_weekly" style="padding:0; background:transparent; border:none;">
+            <div class="side-card ${activeSideSlides.length === 0 ? 'active' : ''}" id="fsSlide_weekly" data-duration="${weeklyDur}" style="padding:0; background:transparent; border:none;">
               ${buildWeeklyTableHtml(data.weeklyMenus || [], cfg)}
             </div>
           `
         });
       }
+
+      // Aktif Seminer / Eğitim Programları
+      seminarProgramsList.forEach((prog, pIdx) => {
+        if (isSeminarProgramVisibleToday(prog) && isItemAllowedOnCurrentScreen(prog, hideMenu)) {
+          const semDur = parseInt(prog.durationSeconds, 10) || parseInt(cfg.sideZoneSlideIntervalSeconds, 10) || 20;
+          activeSideSlides.push({
+            id: `fsSlide_seminar_${pIdx}`,
+            html: `
+              <div class="side-card ${activeSideSlides.length === 0 ? 'active' : ''}" id="fsSlide_seminar_${pIdx}" data-duration="${semDur}" style="padding:0; background:transparent; border:none;">
+                ${buildSeminarProgramSlideHtml(prog, cfg)}
+              </div>
+            `
+          });
+        }
+      });
 
       if (isAnnounceEnabled) {
         const annTitle = cfg.announcementSlideTitle || 'Kurumsal Duyuru';
@@ -1737,29 +2527,42 @@
       }
 
       customMediaList.forEach((m, idx) => {
-        if (isPlayerSlideVisibleToday(m)) {
+        if (isPlayerSlideVisibleToday(m) && isItemAllowedOnCurrentScreen(m, hideMenu)) {
           const entry = buildUnifiedSlideEntry(m, `fsSlide_custom_${idx}`, activeSideSlides.length === 0, cfg.sideZoneSlideIntervalSeconds || 15);
           if (entry) activeSideSlides.push(entry);
         }
       });
 
       externalEmbedList.forEach((emb, eIdx) => {
-        if (isPlayerSlideVisibleToday(emb) && emb.html && emb.html.trim().length > 0) {
+        if (isPlayerSlideVisibleToday(emb) && isItemAllowedOnCurrentScreen(emb, hideMenu) && emb.html && emb.html.trim().length > 0) {
           const entry = buildUnifiedSlideEntry({ ...emb, type: 'embed' }, `fsSlide_embed_${eIdx}`, activeSideSlides.length === 0, cfg.sideZoneSlideIntervalSeconds || 15);
           if (entry) activeSideSlides.push(entry);
         }
       });
 
-      // Fallback: Hiçbir slayt seçilmemişse tam ekran Haftalık Tabloyu göster
+      // Fallback: Yemeksiz genel ekranda içerik yoksa temiz bekleme kartı, yemekhanede Haftalık Tablo
       if (activeSideSlides.length === 0) {
-        activeSideSlides.push({
-          id: 'fsSlide_fallback_weekly',
-          html: `
-            <div class="side-card active" id="fsSlide_fallback_weekly" style="padding:0; background:transparent; border:none;">
-              ${buildWeeklyTableHtml(data.weeklyMenus || [], cfg)}
-            </div>
-          `
-        });
+        if (hideMenu) {
+          activeSideSlides.push({
+            id: 'fsSlide_general_idle',
+            html: `
+              <div class="side-card active" id="fsSlide_general_idle" style="justify-content:center; align-items:center; text-align:center; padding:60px; background:radial-gradient(circle at center, rgba(30,41,59,0.85), rgba(15,23,42,0.95));">
+                <div style="font-size:38px; font-weight:900; color:#f8fafc; margin-bottom:14px;">${escapePlayerHtml(cfg.institutionName || 'KURUMSAL DİJİTAL YAYIN SİSTEMİ')}</div>
+                <div style="font-size:20px; color:#38bdf8; font-weight:700; margin-bottom:12px;">Seminer, Canlı Yayın ve Bilgi Ekranı (${escapePlayerHtml(deviceCode)})</div>
+                <div style="font-size:15px; color:#94a3b8; max-width:720px; line-height:1.6;">Bu ekran yemek menüsü olmadan çalışır. Yönetim panelinden eklenen seminer programları, canlı yayınlar ve slaytlar burada otomatik gösterilir.</div>
+              </div>
+            `
+          });
+        } else {
+          activeSideSlides.push({
+            id: 'fsSlide_fallback_weekly',
+            html: `
+              <div class="side-card active" id="fsSlide_fallback_weekly" style="padding:0; background:transparent; border:none;">
+                ${buildWeeklyTableHtml(data.weeklyMenus || [], cfg)}
+              </div>
+            `
+          });
+        }
       }
 
       contentDiv.innerHTML = `
@@ -1769,7 +2572,7 @@
               ${logoHtml}
               <div class="title-group">
                 <h1>${cfg.institutionName || 'KURUMSAL DİJİTAL YAYIN SİSTEMİ'}</h1>
-                <p>Yemekhane Bilgi Sistemi</p>
+                <p>${hideMenu ? 'Bilgi ve Yayın Ekranı' : 'Yemekhane Bilgi Sistemi'}</p>
               </div>
             </div>
             <div class="clock-group">
@@ -1791,7 +2594,10 @@
       `;
 
       updateTime();
+      syncHiDpiViewportZoom();
       startSideSlideShow(activeSideSlides.map(s => s.id), cfg.sideZoneSlideIntervalSeconds || 15);
+      setTimeout(fitAllTablesToViewport, 80);
+      setTimeout(fitAllTablesToViewport, 450);
       return;
     }
 
@@ -1863,6 +2669,20 @@
       if (isPlayerSlideVisibleToday(m)) {
         const entry = buildUnifiedSlideEntry(m, `sideSlide_custom_${idx}`, activeSideSlides.length === 0, cfg.sideZoneSlideIntervalSeconds || 15);
         if (entry) activeSideSlides.push(entry);
+      }
+    });
+
+    seminarProgramsList.forEach((prog, pIdx) => {
+      if (isSeminarProgramVisibleToday(prog)) {
+        const semDur = parseInt(prog.durationSeconds, 10) || parseInt(cfg.sideZoneSlideIntervalSeconds, 10) || 20;
+        activeSideSlides.push({
+          id: `sideSlide_seminar_${pIdx}`,
+          html: `
+            <div class="side-card ${activeSideSlides.length === 0 ? 'active' : ''}" id="sideSlide_seminar_${pIdx}" data-duration="${semDur}" style="padding:10px; background:rgba(15,23,42,0.85);">
+              ${buildSeminarProgramSlideHtml(prog, cfg)}
+            </div>
+          `
+        });
       }
     });
 
@@ -1969,6 +2789,8 @@
 
     updateTime();
     startSideSlideShow(activeSideSlides.map(s => s.id), cfg.sideZoneSlideIntervalSeconds || 15);
+    setTimeout(fitAllTablesToViewport, 80);
+    setTimeout(fitAllTablesToViewport, 450);
   }
 
   function renderDishCardHtml(dish) {
@@ -1989,22 +2811,193 @@
     if (!currentId) return false;
     const el = document.getElementById(currentId);
     if (!el) return false;
-    const videos = el.querySelectorAll('video');
+
+    const waitEnd = el.getAttribute('data-wait-end') === 'true';
+
+    // Canlı yayın veya YouTube slaytı: sadece kullanıcı "Yayın bitene kadar bekle" seçtiyse döngüyü beklet!
+    if (el.getAttribute('data-livestream') || el.getAttribute('data-youtube-id')) {
+      return waitEnd;
+    }
+
+    // Normal video slaytı (MP4/WebM): "Video bitene kadar bekle" seçiliyse video bitmeden geçme!
+    if (!waitEnd) return false;
+    const videos = el.querySelectorAll('video:not(.kdys-live-video)');
     for (const v of videos) {
-      if (v.duration > 0 && !v.paused && !v.ended) return true;
+      if (isFinite(v.duration) && v.duration > 0 && !v.paused && !v.ended) return true;
     }
     return false;
   }
 
-  // Canlı Yayın Slayt Görüntü Çekici (OBS Mantığı Slayt Döngüsü İçinde & Tam Ekran)
+  // Canlı Yayın Motoru (30 FPS Akıcı WebRTC + Otomatik JPEG Yedeği)
   let slideLiveFeedTimer = null;
   let fullscreenLiveFeedTimer = null;
+  let activeViewerRtcPc = null;
+  let activeViewerRtcTargetVideo = null;
+  let activeViewerRtcFallbackImg = null;
+  let activeViewerRtcPublisherId = null;
+  let activeViewerRtcWatchdog = null;
+  let activeViewerFallbackStarter = null;
+  window.kdysHubConnection = null;
+
+  function closeViewerRtc() {
+    if (activeViewerRtcWatchdog) {
+      clearInterval(activeViewerRtcWatchdog);
+      activeViewerRtcWatchdog = null;
+    }
+    if (activeViewerRtcPc) {
+      try { activeViewerRtcPc.close(); } catch (e) {}
+      activeViewerRtcPc = null;
+    }
+    if (activeViewerRtcTargetVideo) {
+      try { activeViewerRtcTargetVideo.srcObject = null; activeViewerRtcTargetVideo.style.display = 'none'; } catch (e) {}
+      activeViewerRtcTargetVideo = null;
+    }
+    activeViewerRtcFallbackImg = null;
+    activeViewerRtcPublisherId = null;
+  }
+
+  function recoverViewerFromRtcDrop(streamId, videoEl, imgEl) {
+    console.warn('[KDYS WebRTC] Akış koptu/dondu, yedek görüntü ve yeniden bağlanma devreye alınıyor:', streamId);
+    if (activeViewerRtcWatchdog) { clearInterval(activeViewerRtcWatchdog); activeViewerRtcWatchdog = null; }
+    if (activeViewerRtcPc) { try { activeViewerRtcPc.close(); } catch (e) {} activeViewerRtcPc = null; }
+    if (videoEl) {
+      try { videoEl.srcObject = null; videoEl.style.display = 'none'; } catch (e) {}
+    }
+    if (imgEl) imgEl.style.display = 'block';
+    if (typeof activeViewerFallbackStarter === 'function') {
+      activeViewerFallbackStarter();
+    }
+    if (activeViewerStreamId === streamId) {
+      setTimeout(() => {
+        if (activeViewerStreamId === streamId) {
+          requestViewerWebRtc(streamId, videoEl, imgEl);
+        }
+      }, 1500);
+    }
+  }
+
+  async function requestViewerWebRtc(streamId, videoEl, imgEl) {
+    closeViewerRtc();
+    if (!window.kdysHubConnection || typeof RTCPeerConnection === 'undefined') return;
+    activeViewerRtcTargetVideo = videoEl;
+    activeViewerRtcFallbackImg = imgEl;
+    try {
+      await window.kdysHubConnection.invoke('JoinLiveStreamRoom', streamId);
+      await window.kdysHubConnection.invoke('RequestLiveStreamOffer', streamId);
+    } catch (e) {}
+  }
+
+  async function handleIncomingRtcOffer(msg) {
+    if (!activeViewerRtcTargetVideo || typeof RTCPeerConnection === 'undefined') return;
+    const videoEl = activeViewerRtcTargetVideo;
+    const imgEl = activeViewerRtcFallbackImg;
+    const streamId = msg.streamId;
+
+    if (activeViewerRtcWatchdog) { clearInterval(activeViewerRtcWatchdog); activeViewerRtcWatchdog = null; }
+    if (activeViewerRtcPc) {
+      try { activeViewerRtcPc.close(); } catch (e) {}
+    }
+    activeViewerRtcPublisherId = msg.publisherConnectionId;
+    const pc = new RTCPeerConnection({ iceServers: [] });
+    activeViewerRtcPc = pc;
+
+    let disconnectTimer = null;
+    const handleStateCheck = () => {
+      if (activeViewerRtcPc !== pc) return;
+      const st = pc.connectionState || pc.iceConnectionState;
+      if (st === 'failed' || st === 'closed') {
+        if (disconnectTimer) { clearTimeout(disconnectTimer); disconnectTimer = null; }
+        recoverViewerFromRtcDrop(streamId, videoEl, imgEl);
+      } else if (st === 'disconnected') {
+        if (!disconnectTimer) {
+          disconnectTimer = setTimeout(() => {
+            disconnectTimer = null;
+            if (activeViewerRtcPc === pc && (pc.connectionState === 'disconnected' || pc.iceConnectionState === 'disconnected')) {
+              recoverViewerFromRtcDrop(streamId, videoEl, imgEl);
+            }
+          }, 3500);
+        }
+      } else if (st === 'connected' || st === 'completed') {
+        if (disconnectTimer) { clearTimeout(disconnectTimer); disconnectTimer = null; }
+      }
+    };
+    pc.onconnectionstatechange = handleStateCheck;
+    pc.oniceconnectionstatechange = handleStateCheck;
+
+    pc.ontrack = (evt) => {
+      if (activeViewerRtcTargetVideo && evt.streams && evt.streams[0]) {
+        const stream = evt.streams[0];
+        activeViewerRtcTargetVideo.srcObject = stream;
+        activeViewerRtcTargetVideo.style.display = 'block';
+        activeViewerRtcTargetVideo.play().catch(() => {});
+        if (activeViewerRtcFallbackImg) activeViewerRtcFallbackImg.style.display = 'none';
+
+        const vTrack = stream.getVideoTracks()[0];
+        if (vTrack) {
+          vTrack.onended = () => recoverViewerFromRtcDrop(streamId, videoEl, imgEl);
+        }
+
+        // WebRTC kare bekçisi: 8 sn boyunca video donarsa / siyah kalırsa otomatik kurtar!
+        let lastFrames = -1;
+        let lastTime = -1;
+        let frozenCount = 0;
+        if (activeViewerRtcWatchdog) clearInterval(activeViewerRtcWatchdog);
+        activeViewerRtcWatchdog = setInterval(() => {
+          if (activeViewerRtcPc !== pc || !videoEl || videoEl.style.display !== 'block') return;
+          if (videoEl.paused) videoEl.play().catch(() => {});
+          const q = typeof videoEl.getVideoPlaybackQuality === 'function' ? videoEl.getVideoPlaybackQuality() : null;
+          const frames = q ? q.totalVideoFrames : (videoEl.webkitDecodedFrameCount || 0);
+          const t = videoEl.currentTime || 0;
+          const progressed = (frames > 0 && frames !== lastFrames) || (t !== lastTime && videoEl.videoWidth > 0);
+          if (progressed) {
+            lastFrames = frames;
+            lastTime = t;
+            frozenCount = 0;
+          } else {
+            frozenCount++;
+            if (frozenCount >= 3) {
+              recoverViewerFromRtcDrop(streamId, videoEl, imgEl);
+            }
+          }
+        }, 3000);
+      }
+    };
+
+    pc.onicecandidate = (evt) => {
+      if (evt.candidate && window.kdysHubConnection && activeViewerRtcPublisherId) {
+        window.kdysHubConnection.invoke('SendRtcIceCandidate', activeViewerRtcPublisherId, msg.streamId, JSON.stringify(evt.candidate)).catch(() => {});
+      }
+    };
+
+    try {
+      await pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(msg.sdp)));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      await window.kdysHubConnection.invoke('SendRtcAnswer', msg.publisherConnectionId, msg.streamId, JSON.stringify(answer));
+    } catch (e) {}
+  }
+
+  async function handleIncomingRtcIce(msg) {
+    if (!activeViewerRtcPc) return;
+    try {
+      await activeViewerRtcPc.addIceCandidate(new RTCIceCandidate(JSON.parse(msg.candidate)));
+    } catch (e) {}
+  }
+
+  let slideRtcRetryTimer = null;
+  let activeViewerStreamId = null;
 
   function stopSlideLiveFeed() {
     if (slideLiveFeedTimer) {
       clearInterval(slideLiveFeedTimer);
       slideLiveFeedTimer = null;
     }
+    if (slideRtcRetryTimer) {
+      clearInterval(slideRtcRetryTimer);
+      slideRtcRetryTimer = null;
+    }
+    activeViewerStreamId = null;
+    closeViewerRtc();
   }
 
   function startSlideLiveFeedForElement(el, onOfflineSkip) {
@@ -2012,17 +3005,30 @@
     if (!el) return;
     const streamId = el.getAttribute('data-livestream');
     if (!streamId) return;
+    activeViewerStreamId = streamId;
+    const videoEl = el.querySelector('video.kdys-live-video');
     const imgEl = el.querySelector('img.kdys-live-img');
-    if (!imgEl) return;
+    if (imgEl) imgEl.style.display = 'block';
+    if (videoEl) videoEl.style.display = 'none';
 
+    // 1. 30 FPS akıcı WebRTC iste (bağlanmazsa veya koparsa her 4 sn'de bir tekrar dene)
+    requestViewerWebRtc(streamId, videoEl, imgEl);
+    slideRtcRetryTimer = setInterval(() => {
+      if (videoEl && videoEl.style.display === 'block' && activeViewerRtcPc && activeViewerRtcPc.connectionState === 'connected') {
+        return;
+      }
+      requestViewerWebRtc(streamId, videoEl, imgEl);
+    }, 4000);
+
+    // 2. Paralelde durum kontrolü + WebRTC aktif değilken yedek JPEG çekici (200ms)
     let failCount = 0;
     let inFlight = false;
     const fetchFrame = async () => {
-      if (inFlight) return;
+      if (inFlight || (videoEl && videoEl.style.display === 'block')) return;
       inFlight = true;
       try {
         const res = await fetch(`${apiBase}/api/livestream/frame/${encodeURIComponent(streamId)}?t=${Date.now()}`, { cache: 'no-store' });
-        if (res.ok) {
+        if (res.ok && imgEl) {
           failCount = 0;
           const blob = await res.blob();
           const objUrl = URL.createObjectURL(blob);
@@ -2032,7 +3038,7 @@
           if (oldUrl) setTimeout(() => URL.revokeObjectURL(oldUrl), 300);
         } else {
           failCount++;
-          if (failCount >= 2 && typeof onOfflineSkip === 'function') {
+          if (failCount >= 15 && typeof onOfflineSkip === 'function') {
             stopSlideLiveFeed();
             onOfflineSkip();
           }
@@ -2043,8 +3049,12 @@
         inFlight = false;
       }
     };
-    fetchFrame();
-    slideLiveFeedTimer = setInterval(fetchFrame, 140);
+    const ensureFallbackLoop = () => {
+      fetchFrame();
+      if (!slideLiveFeedTimer) slideLiveFeedTimer = setInterval(fetchFrame, 200);
+    };
+    activeViewerFallbackStarter = ensureFallbackLoop;
+    ensureFallbackLoop();
   }
 
   function openFullscreenLiveOverlay(payload) {
@@ -2056,6 +3066,7 @@
       overlay.id = 'liveStreamOverlay';
       overlay.style.cssText = 'position:fixed; inset:0; z-index:950; background:#000; display:flex; align-items:center; justify-content:center;';
       overlay.innerHTML = `
+        <video id="liveStreamOverlayVideo" autoplay muted playsinline style="width:100%; height:100%; object-fit:contain; background:#000; display:none;"></video>
         <img id="liveStreamOverlayImg" style="width:100%; height:100%; object-fit:contain; background:#000;" />
         <div id="liveStreamOverlayBadge" style="position:absolute; top:18px; left:22px; background:rgba(192,57,43,0.92); color:#fff; font-size:13px; font-weight:800; padding:6px 12px; border-radius:8px; letter-spacing:0.6px;"></div>
       `;
@@ -2064,12 +3075,18 @@
     overlay.style.display = 'flex';
     const badge = document.getElementById('liveStreamOverlayBadge');
     if (badge) badge.textContent = `● CANLI • ${title}`;
+    const videoEl = document.getElementById('liveStreamOverlayVideo');
     const imgEl = document.getElementById('liveStreamOverlayImg');
+    if (imgEl) imgEl.style.display = 'block';
+    if (videoEl) videoEl.style.display = 'none';
+    activeViewerStreamId = streamId;
+
+    requestViewerWebRtc(streamId, videoEl, imgEl);
 
     if (fullscreenLiveFeedTimer) clearInterval(fullscreenLiveFeedTimer);
     let inFlight = false;
     const pull = async () => {
-      if (inFlight) return;
+      if (inFlight || (videoEl && videoEl.style.display === 'block')) return;
       inFlight = true;
       try {
         const res = await fetch(`${apiBase}/api/livestream/frame/${encodeURIComponent(streamId)}?t=${Date.now()}`, { cache: 'no-store' });
@@ -2084,8 +3101,12 @@
       } catch (e) {}
       finally { inFlight = false; }
     };
-    pull();
-    fullscreenLiveFeedTimer = setInterval(pull, 130);
+    const ensureFsFallback = () => {
+      pull();
+      if (!fullscreenLiveFeedTimer) fullscreenLiveFeedTimer = setInterval(pull, 350);
+    };
+    activeViewerFallbackStarter = ensureFsFallback;
+    ensureFsFallback();
   }
 
   function closeFullscreenLiveOverlay() {
@@ -2093,12 +3114,14 @@
       clearInterval(fullscreenLiveFeedTimer);
       fullscreenLiveFeedTimer = null;
     }
+    closeViewerRtc();
     const overlay = document.getElementById('liveStreamOverlay');
     if (overlay) overlay.style.display = 'none';
   }
 
   function startSideSlideShow(slideIds, intervalSeconds) {
     stopSlideLiveFeed();
+    deactivateYoutubeSlide(null);
     if (sideSlideTimer) {
       clearInterval(sideSlideTimer);
       sideSlideTimer = null;
@@ -2108,9 +3131,12 @@
       if (activeSlideIds.length === 1) {
         const singleEl = document.getElementById(activeSlideIds[0]);
         if (singleEl) {
-          singleEl.querySelectorAll('video').forEach(v => { v.loop = true; });
+          singleEl.classList.add('active');
+          singleEl.querySelectorAll('video:not(.kdys-live-video)').forEach(v => { v.loop = true; });
           if (singleEl.getAttribute('data-livestream')) {
             startSlideLiveFeedForElement(singleEl, null);
+          } else if (singleEl.getAttribute('data-youtube-id')) {
+            activateYoutubeSlide(singleEl);
           }
         }
       }
@@ -2121,8 +3147,26 @@
       currentSideSlideIndex = 0;
     }
 
+    // Tüm slaytların active sınıfını currentSideSlideIndex ile kesin hizala
+    activeSlideIds.forEach((sid, idx) => {
+      const el = document.getElementById(sid);
+      if (el) el.classList.toggle('active', idx === currentSideSlideIndex);
+    });
+
     const defaultIntervalSec = Math.max(parseInt(intervalSeconds, 10) || 15, 3);
     let elapsed = 0;
+
+    const bindSlideVideoAutoAdvance = (slideEl) => {
+      if (!slideEl || slideEl.getAttribute('data-wait-end') !== 'true') return;
+      slideEl.querySelectorAll('video:not(.kdys-live-video)').forEach(v => {
+        v.loop = false;
+        v.onended = () => {
+          if (activeSlideIds[currentSideSlideIndex] === slideEl.id) {
+            advanceSlideNow();
+          }
+        };
+      });
+    };
 
     const advanceSlideNow = () => {
       elapsed = 0;
@@ -2130,13 +3174,15 @@
       const prevEl = document.getElementById(activeSlideIds[currentSideSlideIndex]);
       if (prevEl) {
         prevEl.classList.remove('active');
-        prevEl.querySelectorAll('video').forEach(v => { try { v.pause(); } catch(e){} });
+        prevEl.querySelectorAll('video').forEach(v => { try { v.pause(); v.onended = null; } catch(e){} });
+        if (prevEl.getAttribute('data-youtube-id')) deactivateYoutubeSlide(prevEl);
       }
       currentSideSlideIndex = (currentSideSlideIndex + 1) % activeSlideIds.length;
       const nextEl = document.getElementById(activeSlideIds[currentSideSlideIndex]);
       if (nextEl) {
         nextEl.classList.add('active');
-        nextEl.querySelectorAll('video').forEach(v => {
+        bindSlideVideoAutoAdvance(nextEl);
+        nextEl.querySelectorAll('video:not(.kdys-live-video)').forEach(v => {
           try {
             v.currentTime = 0;
             v.play().catch(()=>{});
@@ -2144,13 +3190,20 @@
         });
         if (nextEl.getAttribute('data-livestream')) {
           startSlideLiveFeedForElement(nextEl, () => advanceSlideNow());
+        } else if (nextEl.getAttribute('data-youtube-id')) {
+          activateYoutubeSlide(nextEl);
         }
       }
     };
 
     const initialEl = document.getElementById(activeSlideIds[currentSideSlideIndex]);
-    if (initialEl && initialEl.getAttribute('data-livestream')) {
-      startSlideLiveFeedForElement(initialEl, () => advanceSlideNow());
+    if (initialEl) {
+      bindSlideVideoAutoAdvance(initialEl);
+      if (initialEl.getAttribute('data-livestream')) {
+        startSlideLiveFeedForElement(initialEl, () => advanceSlideNow());
+      } else if (initialEl.getAttribute('data-youtube-id')) {
+        activateYoutubeSlide(initialEl);
+      }
     }
 
     sideSlideTimer = setInterval(() => {
@@ -2432,13 +3485,13 @@
     };
   }
 
-  // Yemekhane öğün ve gece yarısı gün geçişini (tarihli slaytlar için) otomatik kontrol et
+  // Yemekhane & Genel Yayın ekranlarında öğün, seminer ve gece yarısı gün geçişini otomatik kontrol et
   setInterval(() => {
-    if (deviceCode && (deviceCode.includes('DINE') || (window.kioskScreenType || '').toLowerCase() === 'dininghall')) {
+    if (deviceCode && !isCurrentScreenConference()) {
       if (getPlayerTodayIso() !== lastRenderedDiningDayIso) {
         lastRenderedDiningDataJson = '';
       }
-      renderDiningScreen();
+      renderDiningScreen({ hideMenu: !isCurrentScreenDining() });
     }
   }, 30000);
 
@@ -2452,6 +3505,15 @@
       .withUrl(`${apiBase}/hub/screens`)
       .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
       .build();
+    window.kdysHubConnection = connection;
+
+    connection.on("ReceiveRtcOffer", (msg) => handleIncomingRtcOffer(msg));
+    connection.on("ReceiveRtcIceCandidate", (msg) => handleIncomingRtcIce(msg));
+    connection.on("PublisherReady", (msg) => {
+      if (activeViewerStreamId && msg && msg.streamId === activeViewerStreamId && activeViewerRtcTargetVideo) {
+        requestViewerWebRtc(activeViewerStreamId, activeViewerRtcTargetVideo, activeViewerRtcFallbackImg);
+      }
+    });
 
     connection.on("DiningContentUpdated", () => loadScreenContent());
     connection.on("DiningConfigUpdated", () => loadScreenContent());
@@ -2498,6 +3560,20 @@
       performHandshake();
     });
 
+    // Yönetim Panelinden Uzaktan Yenileme (ForceReload)
+    connection.on("ForceReload", () => {
+      console.info("[KDYS] Uzaktan yenileme komutu alındı, sayfa tazeleniyor...");
+      window.location.reload();
+    });
+
+    // Yeni Windows İstemci Sürümü (.exe) Bildirimi
+    connection.on("ClientUpdateAvailable", (info) => {
+      console.info("[KDYS] Yeni istemci güncelleme bildirimi:", info);
+      if (window.kdysDesktop && typeof window.kdysDesktop.checkForUpdates === 'function') {
+        window.kdysDesktop.checkForUpdates();
+      }
+    });
+
     connection.start()
       .then(() => {
         if (deviceCode) connection.invoke("RegisterScreen", deviceCode);
@@ -2508,10 +3584,51 @@
       .catch(err => console.warn("SignalR bağlantısı kurulamadı:", err));
   }
 
+  // ============================================================================
+  // OTOMATİK ARAYÜZ SÜRÜM ALGILAMA (Tüm Platformlar: Windows, Android, TV, Web)
+  // Sunucuya yeni frontend atıldığında açık ekranlar kendiliğinden güncellenir
+  // ============================================================================
+  let initialPlayerPageSignature = null;
+  async function checkPlayerVersionSignature() {
+    try {
+      const res = await fetch(`${window.location.pathname}?_vchk=${Date.now()}`, {
+        method: 'HEAD',
+        cache: 'no-store'
+      });
+      if (!res.ok) return;
+      const sig = [
+        res.headers.get('etag') || '',
+        res.headers.get('last-modified') || '',
+        res.headers.get('content-length') || ''
+      ].join('|');
+      if (!sig || sig === '||') return;
+
+      if (initialPlayerPageSignature === null) {
+        initialPlayerPageSignature = sig;
+      } else if (sig !== initialPlayerPageSignature) {
+        console.info("[KDYS] Yeni web arayüzü sürümü algılandı, ekran otomatik yenileniyor...");
+        window.location.reload();
+      }
+    } catch (e) {
+      // Ağ anlık kesikse sessizce geç
+    }
+  }
+
   // Başlat
   performHandshake();
   initSignalR();
+  setTimeout(checkPlayerVersionSignature, 8000);
+  setInterval(checkPlayerVersionSignature, 180000); // Her 3 dakikada bir kontrol
 </script>
+
+  <!-- ŞEFFAF DOKUNMATİK / FARE KORUMA KALKANI (Kiosk Kilidi Açıkken YouTube dahil tüm ekranı korur) -->
+  <div id="kdysTouchShield" style="display:none; position:fixed; inset:0; z-index:940; background:transparent; cursor:none; touch-action:none;"></div>
+
+  <!-- KLAVYESİZ DOKUNMATİK KONTROL BARI (Yalnızca Kilit Açık / Pencere Modundayken Sağ Üstte Görünür) -->
+  <div id="kdysUnlockedFloatBar" style="display:none; position:fixed; top:14px; right:16px; z-index:960; gap:8px; align-items:center; background:rgba(15,23,42,0.92); border:2px solid #10b981; border-radius:12px; padding:8px 12px; box-shadow:0 8px 24px rgba(0,0,0,0.45);">
+    <button onclick="relockDesktopKioskMode()" style="background:#059669; color:#fff; border:none; border-radius:8px; padding:10px 16px; font-size:13.5px; font-weight:800; cursor:pointer;">🔒 Tam Ekran & Kilitle</button>
+    <button onclick="openDesktopLauncherMenu()" style="background:#334155; color:#f1f5f9; border:none; border-radius:8px; padding:10px 14px; font-size:13px; font-weight:700; cursor:pointer;">⚙️ Ayarlar</button>
+  </div>
 
   <!-- GİZLİ YÖNETİCİ KİLİDİ & PIN MODALI -->
   <div id="kioskLockModal" class="kiosk-lock-modal">
@@ -2549,7 +3666,8 @@
         <h2 style="font-size:18px; font-weight:800; color:#10b981; margin-bottom:4px;">Yönetici Ekran Menüsü</h2>
         <p style="font-size:11px; color:#94a3b8; margin-bottom:16px;" id="kioskDeviceCodeLabel"></p>
 
-        <button class="kiosk-action-btn" style="background:#0284c7; color:#fff;" onclick="toggleKioskFullscreen()">⛶ Tam Ekran Aç / Kapat</button>
+        <button class="kiosk-action-btn" style="background:#059669; color:#fff;" onclick="unlockDesktopKioskMode()">🔓 Ekran Kilidini Aç (Masaüstü / Pencere Modu)</button>
+        <button class="kiosk-action-btn" style="background:#0284c7; color:#fff;" onclick="relockDesktopKioskMode()">🔒 Ekranı Tekrar Kilitle (Tam Ekran Kiosk)</button>
         <button class="kiosk-action-btn" style="background:#1e293b; color:#38bdf8; border:1px solid #38bdf8;" onclick="location.reload()">🔄 Ekranı Yeniden Yükle</button>
         <button class="kiosk-action-btn" style="background:#1e293b; color:#10b981; border:1px solid #10b981;" onclick="switchEmergencyDevicePrompt()">🆘 Acil Durum Sabit Ekran Kodu Seç</button>
         <button class="kiosk-action-btn" style="background:#1e293b; color:#fbbf24; border:1px solid #fbbf24;" onclick="openAdminPanelFromKiosk()">⚙️ Yönetim Paneline Git</button>

@@ -6,6 +6,7 @@ const AppState = {
   screens: [],
   diningConfig: null,
   slides: [],
+  seminarPrograms: [],
   embeds: [],
   plannedWeeks: [],
   knownDishes: []
@@ -14,6 +15,7 @@ const AppState = {
 const PAGE_TITLES = {
   'page-overview': 'Özet',
   'page-menu': 'Yemek Menüsü',
+  'page-seminars': 'Seminer Programları',
   'page-slides': 'Slayt Takvimi',
   'page-dining-settings': 'Yemekhane Ekran Görünümü',
   'page-livestream': 'Canlı Ekran Yayını',
@@ -75,6 +77,21 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function buildTargetScreenOptionsHtml(selectedVal) {
+  const sel = String(selectedVal || 'ALL');
+  const opts = [
+    `<option value="ALL" ${sel === 'ALL' ? 'selected' : ''}>Tüm Yayın Ekranları</option>`,
+    `<option value="GENERAL_ONLY" ${sel === 'GENERAL_ONLY' ? 'selected' : ''}>Yalnızca Genel / Seminer Ekranları (Yemeksiz)</option>`,
+    `<option value="DINING_ONLY" ${sel === 'DINING_ONLY' ? 'selected' : ''}>Yalnızca Yemekhane Ekranı</option>`
+  ];
+  (AppState.screens || []).forEach(sc => {
+    const t = String(sc.type || '').toLowerCase();
+    if (t === 'conferencedesk' || t === 'conferencelectern') return;
+    opts.push(`<option value="${escapeHtml(sc.deviceCode)}" ${sel === sc.deviceCode ? 'selected' : ''}>Sadece: ${escapeHtml(sc.name)} (${escapeHtml(sc.deviceCode)})</option>`);
+  });
+  return opts.join('');
 }
 
 // ============================================================================
@@ -189,7 +206,8 @@ function navigateTo(pageId, btnEl) {
   // Sayfaya özel yenileme
   if (pageId === 'page-overview') refreshOverviewStats();
   if (pageId === 'page-menu') { renderCalendar(); loadPlannedWeeks(); }
-  if (pageId === 'page-slides') renderSlidesList();
+  if (pageId === 'page-seminars' && typeof renderSeminarProgramsList === 'function') renderSeminarProgramsList();
+  if (pageId === 'page-slides') { renderSlidesList(); if (typeof renderSlidesSeminarBanner === 'function') renderSlidesSeminarBanner(); }
   if (pageId === 'page-media') loadMediaCenterFiles();
   if (pageId === 'page-conference') loadConferenceData();
   if (pageId === 'page-screens') { loadScreensList(); loadPendingDevices(); }
@@ -299,7 +317,8 @@ async function initDashboardData() {
     loadPendingDevices(),
     loadPlannedWeeks(),
     loadConferenceData(),
-    loadMediaCenterFiles()
+    loadMediaCenterFiles(),
+    typeof loadClientUpdateInfo === 'function' ? loadClientUpdateInfo() : Promise.resolve()
   ]);
 
   if (typeof selectMenuDate === 'function') {

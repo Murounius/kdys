@@ -193,4 +193,7 @@ public class DiningScreenConfig
 
     // Çoklu Dış Kaynak Embed Listesi (JSON array: [{id, title, html, isActive, durationSeconds}])
     public string? ExternalEmbedsJson { get; set; } = "[]";
+
+    // Çok Günlü / Haftalık Seminer ve Eğitim Programları (JSON array)
+    public string? SeminarProgramsJson { get; set; } = "[]";
 }

@@ -1,6 +1,6 @@
 {
   "name": "kdys-desktop",
-  "version": "2.0.0",
+  "version": "2.1.1",
   "author": "KDYS",
   "description": "KDYS Windows Masaustu Uygulamasi (Tam Ekran / Pencere Modu, Otomatik IP Kesfi, Canli Ekran Yayini)",
   "main": "main.js",
@@ -16,6 +16,7 @@
   "build": {
     "appId": "tr.kdys.desktop",
     "productName": "KDYS Ekran",
+    "asar": false,
     "directories": {
       "output": "dist"
     },
@@ -30,7 +31,8 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true
     }
   }
 }

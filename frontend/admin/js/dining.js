@@ -401,81 +401,198 @@ async function loadWeeklySummaryTable(refIso) {
 }
 
 // ============================================================================
-// 4. GÖRSELDEN HAFTALIK MENÜ AKTARMA (SINIRSIZ HAFTA SEÇİMLİ)
+// 4. GÖRSELDEN HAFTALIK MENÜ AKTARMA (ELECTRON UYUMLU MODAL + HIZLI GÖRSEL KÜÇÜLTME)
 // ============================================================================
+let pendingMenuImageFile = null;
+
 function promptGeminiApiKey() {
   const cur = localStorage.getItem('kdys_gemini_api_key') || '';
-  const val = prompt('Görselden menü okuma için Gemini API anahtarınızı girin:', cur);
-  if (val !== null) {
-    localStorage.setItem('kdys_gemini_api_key', val.trim());
-    showToast('API anahtarı kaydedildi.', 'success');
+  const inp = document.getElementById('geminiApiKeyInput');
+  if (inp) inp.value = cur;
+  openModal('apiKeyModal');
+  setTimeout(() => { if (inp) inp.focus(); }, 60);
+}
+
+async function saveGeminiApiKeyFromModal() {
+  const val = (document.getElementById('geminiApiKeyInput')?.value || '').trim();
+  if (!val) {
+    showToast('Lütfen geçerli bir Gemini API anahtarı girin.', 'error');
+    return;
   }
+  localStorage.setItem('kdys_gemini_api_key', val);
+  closeModal('apiKeyModal');
+  showToast('API anahtarı kaydedildi.', 'success');
+
+  if (pendingMenuImageFile) {
+    const fileToProcess = pendingMenuImageFile;
+    pendingMenuImageFile = null;
+    await processMenuImageFile(fileToProcess, val);
+  }
+  if (typeof pendingSeminarFile !== 'undefined' && pendingSeminarFile) {
+    const semFile = pendingSeminarFile;
+    pendingSeminarFile = null;
+    if (typeof processSeminarFile === 'function') {
+      await processSeminarFile(semFile, val);
+    }
+  }
+}
+
+async function compressImageFileToJpegBase64(file, maxDim = 1800) {
+  return await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Dosya okunamadı.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => resolve({ mime: file.type || 'image/jpeg', base64: String(reader.result).split(',')[1] });
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) {
+          const r = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * r);
+          h = Math.round(h * r);
+        }
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        const dataUrl = c.toDataURL('image/jpeg', 0.88);
+        resolve({ mime: 'image/jpeg', base64: dataUrl.split(',')[1] });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 async function handleMenuImageUpload(input) {
   if (!input.files || !input.files[0]) return;
-  let apiKey = localStorage.getItem('kdys_gemini_api_key') || '';
-  if (!apiKey) {
-    apiKey = prompt('Görselden menü okumak için Gemini API anahtarınızı girin:');
-    if (!apiKey || !apiKey.trim()) { input.value = ''; return; }
-    localStorage.setItem('kdys_gemini_api_key', apiKey.trim());
-  }
-
   const file = input.files[0];
   input.value = '';
+
+  const apiKey = (localStorage.getItem('kdys_gemini_api_key') || '').trim();
+  if (!apiKey) {
+    pendingMenuImageFile = file;
+    promptGeminiApiKey();
+    showToast('Görseli okumak için önce Gemini API anahtarınızı girin.', 'info');
+    return;
+  }
+
+  await processMenuImageFile(file, apiKey);
+}
+
+async function processMenuImageFile(file, apiKey) {
   const statusBar = document.getElementById('aiParseStatusBar');
-  statusBar.style.display = 'block';
-  statusBar.textContent = 'Görsel okunuyor, lütfen bekleyin...';
+  if (statusBar) {
+    statusBar.style.display = 'block';
+    statusBar.className = 'notice';
+    statusBar.textContent = 'Görsel hazırlanıyor ve okunuyor, lütfen bekleyin...';
+  }
 
-  const base64 = await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result.split(',')[1]);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
+  let imgData;
+  try {
+    imgData = await compressImageFileToJpegBase64(file, 1400);
+  } catch (e) {
+    if (statusBar) statusBar.style.display = 'none';
+    showToast('Görsel dosyası açılamadı.', 'error');
+    return;
+  }
 
-  const promptText = `Bu haftalık yemek menüsü görselini oku. Sadece saf JSON dizisi döndür (markdown yok).
+  const promptText = `Bu haftalık yemek menüsü görselini oku. Sadece saf JSON dizisi döndür (markdown veya açıklama yok).
 Format: [{"dayName":"Pazartesi","dateStr":"YYYY-MM-DD","breakfast":["..."],"lunch":["..."],"dinner":["..."]}]
-Türkçe karakterleri (ç,ğ,ı,İ,ö,ş,ü) eksiksiz ve doğru yaz.`;
+Türkçe karakterleri (ç,ğ,ı,İ,ö,ş,ü) eksiksiz ve doğru yaz. Tarih okunabiliyorsa YYYY-MM-DD yaz, yoksa boş bırak.`;
 
-  const models = ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-flash-latest'];
+  // 1. Kullanıcının API anahtarında gerçekten aktif olan modelleri ListModels ile otomatik keşfet
+  let models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-flash-latest'];
+  try {
+    if (statusBar) statusBar.textContent = 'API anahtarı ve uygun modeller kontrol ediliyor...';
+    const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+    const listJson = await listRes.json().catch(() => ({}));
+    if (!listRes.ok) {
+      const apiErr = listJson?.error?.message || `HTTP ${listRes.status}`;
+      if (statusBar) {
+        statusBar.className = 'notice warn';
+        statusBar.textContent = `API Anahtarı Hatası: ${apiErr}`;
+      }
+      showToast('API Anahtarı Hatası: ' + apiErr, 'error');
+      return;
+    }
+    if (Array.isArray(listJson.models)) {
+      const valid = listJson.models
+        .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+        .map(m => String(m.name || '').replace(/^models\//, ''))
+        .filter(name => name.includes('gemini') && !name.includes('embedding') && !name.includes('tts') && !name.includes('image-generation'));
+
+      // Flash modellerini önceliklendir (en hızlı okuma için)
+      const prioritized = [
+        ...valid.filter(n => n === 'gemini-2.0-flash'),
+        ...valid.filter(n => n === 'gemini-2.5-flash'),
+        ...valid.filter(n => n === 'gemini-2.5-flash-lite' || n === 'gemini-2.0-flash-lite'),
+        ...valid.filter(n => n.includes('flash') && !['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash-lite'].includes(n)),
+        ...valid.filter(n => !n.includes('flash'))
+      ];
+      if (prioritized.length > 0) {
+        models = [...new Set(prioritized)].slice(0, 5);
+      }
+    }
+  } catch (e) {}
+
   let parsed = null;
+  const errorLog = [];
 
   for (const model of models) {
+    if (statusBar) statusBar.textContent = `Görsel okunuyor (${model})...`;
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 20000);
+      const timer = setTimeout(() => controller.abort(), 60000);
+      const reqBody = {
+        contents: [{
+          parts: [
+            { text: promptText },
+            { inline_data: { mime_type: imgData.mime, data: imgData.base64 } }
+          ]
+        }],
+        generationConfig: {
+          temperature: 0.1
+        }
+      };
+
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: promptText },
-              { inline_data: { mime_type: file.type || 'image/jpeg', data: base64 } }
-            ]
-          }]
-        })
+        body: JSON.stringify(reqBody)
       });
       clearTimeout(timer);
-      if (!res.ok) continue;
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        errorLog.push(`${model}: ${json?.error?.message || ('HTTP ' + res.status)}`);
+        continue;
+      }
       const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
       const clean = rawText.replace(/```json|```/g, '').trim();
       const arrMatch = clean.match(/\[[\s\S]*\]/);
       if (arrMatch) {
         parsed = JSON.parse(arrMatch[0]);
         break;
+      } else {
+        errorLog.push(`${model}: JSON formatı alınamadı`);
       }
-    } catch (e) {}
+    } catch (e) {
+      errorLog.push(e?.name === 'AbortError' ? `${model}: Zaman aşımı (60 sn)` : `${model}: ${e?.message || 'Ağ hatası'}`);
+    }
   }
 
-  statusBar.style.display = 'none';
   if (!parsed || !Array.isArray(parsed) || parsed.length === 0) {
-    showToast('Görsel okunamadı. API anahtarını veya görsel netliğini kontrol edin.', 'error');
+    const summaryErr = errorLog.slice(0, 2).join(' | ') || 'Bilinmeyen hata';
+    if (statusBar) {
+      statusBar.className = 'notice warn';
+      statusBar.textContent = `Görsel okunamadı → ${summaryErr}`;
+    }
+    showToast('Görsel okunamadı: ' + summaryErr, 'error');
     return;
   }
+
+  if (statusBar) statusBar.style.display = 'none';
 
   const firstIso = (parsed[0]?.dateStr && /^\d{4}-\d{2}-\d{2}$/.test(parsed[0].dateStr))
     ? getMondayOfIso(parsed[0].dateStr)
@@ -591,7 +708,10 @@ async function loadDiningConfig() {
 
     if (document.getElementById('cfgDisplayMode')) document.getElementById('cfgDisplayMode').value = cfg.mainZoneDisplayMode || 'fullscreen_slideshow';
     if (document.getElementById('cfgSlideInterval')) document.getElementById('cfgSlideInterval').value = cfg.sideZoneSlideIntervalSeconds || 15;
+    if (document.getElementById('slidesWeeklyDurationInp')) document.getElementById('slidesWeeklyDurationInp').value = cfg.sideZoneSlideIntervalSeconds || 15;
     if (document.getElementById('cfgWeeklyFontSize')) document.getElementById('cfgWeeklyFontSize').value = cfg.weeklyTableFontSize || 15;
+    if (document.getElementById('cfgShowWeeklySlide')) document.getElementById('cfgShowWeeklySlide').checked = cfg.showWeeklySummaryInSideZone !== false;
+    if (document.getElementById('slidesWeeklyEnabledChk')) document.getElementById('slidesWeeklyEnabledChk').checked = cfg.showWeeklySummaryInSideZone !== false;
     if (document.getElementById('cfgShowTicker')) document.getElementById('cfgShowTicker').checked = cfg.showMarqueeTicker !== false;
     if (document.getElementById('cfgTicker')) document.getElementById('cfgTicker').value = cfg.marqueeTickerText || 'Afiyet olsun.';
     if (document.getElementById('cfgInstName')) document.getElementById('cfgInstName').value = cfg.institutionName || 'Kurumsal Dijital Yayın Sistemi';
@@ -639,13 +759,21 @@ async function loadDiningConfig() {
       html: s.html || '',
       streamId: s.streamId || '',
       durationSeconds: Number(s.durationSeconds) || Number(cfg.sideZoneSlideIntervalSeconds) || 15,
+      waitForEnd: typeof s.waitForEnd === 'boolean' ? s.waitForEnd : (s.type === 'video'),
+      targetScreen: s.targetScreen || 'ALL',
       isActive: s.isActive !== false,
       scheduleMode: s.scheduleMode || (s.startDate ? 'single_date' : 'always'),
       startDate: s.startDate || '',
       endDate: s.endDate || ''
     }));
 
+    // Seminer ve Eğitim Programlarını yükle
+    let parsedSeminars = [];
+    try { parsedSeminars = JSON.parse(cfg.seminarProgramsJson || '[]'); } catch (e) {}
+    AppState.seminarPrograms = Array.isArray(parsedSeminars) ? parsedSeminars : [];
+
     if (typeof renderSlidesList === 'function') renderSlidesList();
+    if (typeof renderSeminarProgramsList === 'function') renderSeminarProgramsList();
     refreshOverviewStats();
   } catch (e) {}
 }
@@ -659,7 +787,7 @@ async function pushFullDiningConfig(silent = false) {
     showAllergens: false,
     showCalories: false,
     showMarqueeTicker: document.getElementById('cfgShowTicker')?.checked !== false,
-    showWeeklySummaryInSideZone: false,
+    showWeeklySummaryInSideZone: document.getElementById('cfgShowWeeklySlide') ? document.getElementById('cfgShowWeeklySlide').checked : true,
     showAnnouncementsInSideZone: false,
     breakfastStartTime: document.getElementById('cfgBreakfastStart')?.value || '22:00',
     lunchStartTime: document.getElementById('cfgLunchStart')?.value || '10:00',
@@ -673,7 +801,8 @@ async function pushFullDiningConfig(silent = false) {
     showExternalEmbed: false,
     externalEmbedSlideTitle: 'Web İçeriği',
     weeklyTableFontSize: parseInt(document.getElementById('cfgWeeklyFontSize')?.value, 10) || 15,
-    externalEmbedsJson: '[]'
+    externalEmbedsJson: '[]',
+    seminarProgramsJson: JSON.stringify(AppState.seminarPrograms || [])
   };
 
   const res = await fetch(`${apiBase}/api/dining/config`, {

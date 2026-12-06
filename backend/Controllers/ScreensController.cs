@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Kdys.Api.Data;
 using Kdys.Api.Hubs;
 using Kdys.Api.Models;
@@ -14,14 +16,24 @@ public class ScreensController : ControllerBase
 {
     private readonly KdysDbContext _db;
     private readonly IHubContext<ScreenHub> _hub;
+    private readonly IConfiguration _config;
 
     // Keşfedilen ancak henüz onaylanmamış Kiosk cihazları
     private static readonly ConcurrentDictionary<string, PendingKioskDevice> _pendingDevices = new();
 
-    public ScreensController(KdysDbContext db, IHubContext<ScreenHub> hub)
+    public ScreensController(KdysDbContext db, IHubContext<ScreenHub> hub, IConfiguration config)
     {
         _db = db;
         _hub = hub;
+        _config = config;
+    }
+
+    private string GetUpdatesDirectory()
+    {
+        var basePath = _config["Storage:BasePath"] ?? "/var/kdys/media";
+        var dir = Path.Combine(basePath, "updates");
+        Directory.CreateDirectory(dir);
+        return dir;
     }
 
     [HttpGet]
@@ -252,6 +264,323 @@ public class ScreensController : ControllerBase
 
         return Ok(new { success = true, message = $"{deviceCode} kodlu ekran sistemden çıkarıldı." });
     }
+
+    /// <summary>
+    /// Tüm açık ekranlara (veya yalnızca belirli bir cihaza) uzaktan yenileme (ForceReload) komutu gönderir.
+    /// Web arayüzü güncellendiğinde sahadaki ekranları tek tıkla tazelemek için kullanılır.
+    /// </summary>
+    [HttpPost("reload-all")]
+    public async Task<IActionResult> ReloadScreens([FromBody] RemoteReloadRequest? request = null)
+    {
+        var target = request?.DeviceCode?.Trim();
+        var payload = new
+        {
+            reason = string.IsNullOrWhiteSpace(request?.Reason) ? "Yönetici tarafından yenilendi" : request!.Reason,
+            triggeredAt = DateTime.UtcNow
+        };
+
+        if (string.IsNullOrWhiteSpace(target) || target.Equals("ALL", StringComparison.OrdinalIgnoreCase))
+        {
+            await _hub.Clients.All.SendAsync("ForceReload", payload);
+            return Ok(new { success = true, target = "ALL", message = "Tüm ekranlara yenileme komutu gönderildi." });
+        }
+
+        await _hub.Clients.Group($"device_{target}").SendAsync("ForceReload", payload);
+        return Ok(new { success = true, target, message = $"{target} ekranına yenileme komutu gönderildi." });
+    }
+
+    /// <summary>
+    /// Windows istemci uygulamalarının kontrol ettiği güncel kurulum paketi bilgisi.
+    /// </summary>
+    [HttpGet("client-update")]
+    public IActionResult GetClientUpdateInfo()
+    {
+        try
+        {
+            var metaPath = Path.Combine(GetUpdatesDirectory(), "latest-windows.json");
+            if (!System.IO.File.Exists(metaPath))
+            {
+                return Ok(new { available = false, message = "Sunucuda yüklü istemci güncellemesi yok." });
+            }
+
+            var json = System.IO.File.ReadAllText(metaPath);
+            var info = JsonSerializer.Deserialize<ClientUpdateMetadata>(json, new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            });
+
+            if (info == null || string.IsNullOrWhiteSpace(info.Version) || string.IsNullOrWhiteSpace(info.FileName))
+            {
+                return Ok(new { available = false });
+            }
+
+            var fullExePath = Path.Combine(GetUpdatesDirectory(), info.FileName);
+            if (!System.IO.File.Exists(fullExePath))
+            {
+                return Ok(new { available = false, message = "Güncelleme dosyası diskte bulunamadı." });
+            }
+
+            return Ok(new
+            {
+                available = true,
+                version = info.Version,
+                fileName = info.FileName,
+                downloadUrl = info.DownloadUrl,
+                fileSizeBytes = info.FileSizeBytes,
+                notes = info.Notes,
+                uploadedAt = info.UploadedAt
+            });
+        }
+        catch (Exception ex)
+        {
+            return Ok(new { available = false, error = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Yeni derlenen Windows kurulum dosyasını (KDYS Ekran Setup X.Y.Z.exe) yerel sunucuya yükler
+    /// ve bağlı tüm ekranlara sessiz güncelleme sinyali yollar.
+    /// </summary>
+    [HttpPost("upload-client-update")]
+    [RequestSizeLimit(262_144_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 262_144_000)]
+    public async Task<IActionResult> UploadClientUpdate(
+        [FromForm] IFormFile? file,
+        [FromForm] string? version,
+        [FromForm] string? notes)
+    {
+        if (file == null || file.Length == 0)
+            return BadRequest(new { message = "Lütfen bir .exe kurulum dosyası seçin." });
+
+        var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (ext != ".exe")
+            return BadRequest(new { message = "Yalnızca Windows kurulum dosyası (.exe) yüklenebilir." });
+
+        var cleanVersion = (version ?? "").Trim().TrimStart('v', 'V');
+        if (string.IsNullOrWhiteSpace(cleanVersion) || !Regex.IsMatch(cleanVersion, @"^\d+(\.\d+){1,3}$"))
+            return BadRequest(new { message = "Geçerli bir sürüm numarası girin (ör. 2.1.0)." });
+
+        var updatesDir = GetUpdatesDirectory();
+        var safeFileName = $"KDYS_Ekran_Setup_{cleanVersion}.exe";
+        var targetPath = Path.Combine(updatesDir, safeFileName);
+        var tempPath = targetPath + ".tmp";
+
+        await using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            await file.CopyToAsync(fs);
+        }
+
+        if (System.IO.File.Exists(targetPath))
+            System.IO.File.Delete(targetPath);
+        System.IO.File.Move(tempPath, targetPath);
+
+        var metadata = new ClientUpdateMetadata
+        {
+            Version = cleanVersion,
+            FileName = safeFileName,
+            DownloadUrl = $"/media/updates/{safeFileName}",
+            FileSizeBytes = new FileInfo(targetPath).Length,
+            Notes = (notes ?? "").Trim(),
+            UploadedAt = DateTime.UtcNow
+        };
+
+        var metaPath = Path.Combine(updatesDir, "latest-windows.json");
+        var metaJson = JsonSerializer.Serialize(metadata, new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        });
+        await System.IO.File.WriteAllTextAsync(metaPath, metaJson);
+
+        // Disk dolmaması için en yeni 2 kurulum dosyası dışındakileri temizle
+        try
+        {
+            var oldFiles = new DirectoryInfo(updatesDir)
+                .GetFiles("*.exe")
+                .OrderByDescending(f => f.LastWriteTimeUtc)
+                .Skip(2)
+                .ToList();
+            foreach (var f in oldFiles) f.Delete();
+        }
+        catch { /* temizleme kritik değil */ }
+
+        // Bağlı tüm ekranlara yeni sürüm bilgisini anında bildir
+        await _hub.Clients.All.SendAsync("ClientUpdateAvailable", metadata);
+
+        return Ok(new
+        {
+            success = true,
+            message = $"v{cleanVersion} kurulum paketi yüklendi ve tüm ekranlara bildirildi.",
+            update = metadata
+        });
+    }
+
+    /// <summary>
+    /// Büyük .exe kurulum dosyalarını 2 MB'lık küçük parçalar (chunk) halinde yükler.
+    /// Ağ limitleri, proxy zaman aşımı ve güvenlik duvarı TCP resetlerini tamamen aşar.
+    /// </summary>
+    [HttpPost("client-update-chunk")]
+    [RequestSizeLimit(10_485_760)]
+    public async Task<IActionResult> UploadClientUpdateChunk(
+        [FromQuery] string uploadId,
+        [FromQuery] int index = 0,
+        [FromQuery] int masked = 0)
+    {
+        try
+        {
+            var safeId = Regex.Replace(uploadId ?? "", "[^a-zA-Z0-9_-]", "");
+            if (string.IsNullOrWhiteSpace(safeId) || safeId.Length < 4)
+                return BadRequest(new { message = "Geçersiz yükleme kimliği." });
+
+            var updatesDir = GetUpdatesDirectory();
+            var partPath = Path.Combine(updatesDir, $".tmp_{safeId}.part");
+
+            using var ms = new MemoryStream();
+            await Request.Body.CopyToAsync(ms);
+            var bytes = ms.ToArray();
+            if (bytes.Length == 0)
+                return BadRequest(new { message = "Boş veri parçası." });
+
+            if (masked == 1)
+            {
+                for (int i = 0; i < bytes.Length; i++)
+                    bytes[i] = (byte)(bytes[i] ^ 0x5A);
+            }
+
+            var mode = index == 0 ? FileMode.Create : FileMode.Append;
+            await using (var fs = new FileStream(partPath, mode, FileAccess.Write, FileShare.None))
+            {
+                await fs.WriteAsync(bytes, 0, bytes.Length);
+            }
+
+            return Ok(new { ok = true, index, received = bytes.Length });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { message = "Parça yazılamadı: " + ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Parçalı yüklenen kurulum dosyasını birleştirip doğrular ve tüm ekranlara bildirir.
+    /// </summary>
+    [HttpPost("client-update-commit")]
+    public async Task<IActionResult> CommitClientUpdate([FromBody] CommitClientUpdateRequest req)
+    {
+        try
+        {
+            var safeId = Regex.Replace(req?.UploadId ?? "", "[^a-zA-Z0-9_-]", "");
+            var cleanVersion = (req?.Version ?? "").Trim().TrimStart('v', 'V');
+            if (string.IsNullOrWhiteSpace(safeId))
+                return BadRequest(new { message = "Geçersiz yükleme kimliği." });
+            if (string.IsNullOrWhiteSpace(cleanVersion) || !Regex.IsMatch(cleanVersion, @"^\d+(\.\d+){1,3}$"))
+                return BadRequest(new { message = "Geçerli bir sürüm numarası girin (ör. 2.1.1)." });
+
+            var updatesDir = GetUpdatesDirectory();
+            var partPath = Path.Combine(updatesDir, $".tmp_{safeId}.part");
+            if (!System.IO.File.Exists(partPath))
+                return BadRequest(new { message = "Yüklenen geçici dosya sunucuda bulunamadı." });
+
+            var actualSize = new FileInfo(partPath).Length;
+            if (req!.ExpectedSize > 0 && actualSize != req.ExpectedSize)
+            {
+                try { System.IO.File.Delete(partPath); } catch { }
+                return BadRequest(new { message = $"Dosya boyutu uyuşmadı (beklenen: {req.ExpectedSize}, alınan: {actualSize}). Tekrar deneyin." });
+            }
+
+            var safeFileName = $"KDYS_Ekran_Setup_{cleanVersion}.exe";
+            var targetPath = Path.Combine(updatesDir, safeFileName);
+            if (System.IO.File.Exists(targetPath))
+                System.IO.File.Delete(targetPath);
+            System.IO.File.Move(partPath, targetPath);
+
+            var metadata = new ClientUpdateMetadata
+            {
+                Version = cleanVersion,
+                FileName = safeFileName,
+                DownloadUrl = $"/media/updates/{safeFileName}",
+                FileSizeBytes = actualSize,
+                Notes = (req.Notes ?? "").Trim(),
+                UploadedAt = DateTime.UtcNow
+            };
+
+            var metaPath = Path.Combine(updatesDir, "latest-windows.json");
+            var metaJson = JsonSerializer.Serialize(metadata, new JsonSerializerOptions
+            {
+                WriteIndented = true,
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            });
+            await System.IO.File.WriteAllTextAsync(metaPath, metaJson);
+
+            // Eski .exe ve yarım kalmış .part dosyalarını temizle
+            try
+            {
+                var dirInfo = new DirectoryInfo(updatesDir);
+                foreach (var oldExe in dirInfo.GetFiles("*.exe").OrderByDescending(f => f.LastWriteTimeUtc).Skip(2))
+                    oldExe.Delete();
+                foreach (var oldPart in dirInfo.GetFiles(".tmp_*.part").Where(f => (DateTime.UtcNow - f.LastWriteTimeUtc).TotalHours > 1))
+                    oldPart.Delete();
+            }
+            catch { }
+
+            await _hub.Clients.All.SendAsync("ClientUpdateAvailable", metadata);
+
+            return Ok(new
+            {
+                success = true,
+                message = $"v{cleanVersion} kurulum paketi yüklendi ({(actualSize / (1024.0 * 1024.0)):F1} MB) ve tüm ekranlara bildirildi.",
+                update = metadata
+            });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { message = "Kurulum paketi kaydedilemedi: " + ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Sunucudaki mevcut istemci güncelleme paketini ekranların yeniden denetlemesini tetikler.
+    /// </summary>
+    [HttpPost("trigger-update-check")]
+    public async Task<IActionResult> TriggerClientUpdateCheck()
+    {
+        var metaPath = Path.Combine(GetUpdatesDirectory(), "latest-windows.json");
+        if (!System.IO.File.Exists(metaPath))
+            return NotFound(new { message = "Önce sunucuya bir kurulum dosyası (.exe) yükleyin." });
+
+        var json = await System.IO.File.ReadAllTextAsync(metaPath);
+        var metadata = JsonSerializer.Deserialize<ClientUpdateMetadata>(json, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        });
+
+        await _hub.Clients.All.SendAsync("ClientUpdateAvailable", metadata);
+        return Ok(new { success = true, message = $"Tüm ekranlara v{metadata?.Version} güncelleme kontrolü gönderildi." });
+    }
+}
+
+public class RemoteReloadRequest
+{
+    public string? DeviceCode { get; set; }
+    public string? Reason { get; set; }
+}
+
+public class ClientUpdateMetadata
+{
+    public string Version { get; set; } = string.Empty;
+    public string FileName { get; set; } = string.Empty;
+    public string DownloadUrl { get; set; } = string.Empty;
+    public long FileSizeBytes { get; set; }
+    public string Notes { get; set; } = string.Empty;
+    public DateTime UploadedAt { get; set; }
+}
+
+public class CommitClientUpdateRequest
+{
+    public string UploadId { get; set; } = string.Empty;
+    public string Version { get; set; } = string.Empty;
+    public string? Notes { get; set; }
+    public long ExpectedSize { get; set; }
 }
 
 public class KioskHandshakeRequest
