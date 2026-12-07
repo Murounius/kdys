@@ -35,10 +35,11 @@ function refreshOverviewStats() {
       listEl.innerHTML = '<p class="card-sub">Kayıtlı ekran bulunmuyor.</p>';
     } else {
       listEl.innerHTML = screens.slice(0, 7).map(s => `
-        <div style="display:flex; align-items:center; justify-content:space-between; padding:7px 10px; border:1px solid var(--border); border-radius:6px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:7px 10px; border:1px solid var(--border); border-radius:6px; cursor:pointer;"
+             onclick="if(typeof openDeviceBehaviorPage==='function') openDeviceBehaviorPage('${escapeHtml(s.deviceCode)}')">
           <div>
             <strong style="font-size:13px;">${escapeHtml(s.name)}</strong>
-            <div class="card-sub">${escapeHtml(s.deviceCode)} ${s.macAddress ? '• ' + escapeHtml(s.macAddress) : ''}</div>
+            <div class="card-sub">${escapeHtml(s.deviceCode)} • Grup: ${escapeHtml(s.groupName || 'Genel')}</div>
           </div>
           <span class="badge ${s.isOnline ? 'badge-success' : ''}">${s.isOnline ? 'Çevrimiçi' : 'Çevrimdışı'}</span>
         </div>
@@ -593,6 +594,10 @@ async function loadScreensList() {
     if (res.ok) {
       AppState.screens = await res.json();
       renderScreensTable();
+      if (typeof renderSidebarDevicesTree === 'function') renderSidebarDevicesTree();
+      if (document.getElementById('page-device-groups')?.classList.contains('active') && typeof renderDeviceGroupsPage === 'function') {
+        renderDeviceGroupsPage();
+      }
       refreshOverviewStats();
     }
   } catch (e) {}
@@ -601,21 +606,28 @@ async function loadScreensList() {
 function renderScreensTable() {
   const tbody = document.getElementById('screensTableBody');
   if (!tbody) return;
-  tbody.innerHTML = (AppState.screens || []).map(s => `
-    <tr>
-      <td><strong>${escapeHtml(s.deviceCode)}</strong></td>
-      <td>${escapeHtml(s.name)}</td>
-      <td style="font-family:monospace; color:${s.macAddress ? 'var(--primary)' : 'var(--text-muted)'};">${escapeHtml(s.macAddress || 'Atanmadı')}</td>
-      <td><span class="badge">${escapeHtml(s.type)}</span></td>
-      <td><span class="badge ${s.isOnline ? 'badge-success' : ''}">${s.isOnline ? 'Çevrimiçi' : 'Çevrimdışı'}</span></td>
-      <td style="text-align:right; white-space:nowrap;">
-        <button class="btn btn-soft btn-sm" onclick="triggerRemoteReload('${escapeHtml(s.deviceCode)}')" title="Bu ekranı uzaktan yenile">Yenile</button>
-        <button class="btn btn-soft btn-sm" onclick="openEditScreenMac('${escapeHtml(s.deviceCode)}')">MAC Ata</button>
-        <a href="../player/index.html?device=${encodeURIComponent(s.deviceCode)}" target="_blank" class="btn btn-secondary btn-sm">Aç</a>
-        <button class="btn btn-danger btn-sm" onclick="deleteScreen('${escapeHtml(s.id)}', '${escapeHtml(s.deviceCode)}')">Sil</button>
-      </td>
-    </tr>
-  `).join('');
+  tbody.innerHTML = (AppState.screens || []).map(s => {
+    const behaviorTxt = typeof getBehaviorSummaryLabel === 'function' ? getBehaviorSummaryLabel(s) : s.type;
+    return `
+      <tr>
+        <td><strong>${escapeHtml(s.deviceCode)}</strong></td>
+        <td>
+          <a href="javascript:void(0)" onclick="openDeviceBehaviorPage('${escapeHtml(s.deviceCode)}')" style="font-weight:700;">${escapeHtml(s.name)}</a>
+        </td>
+        <td><span class="badge badge-primary">${escapeHtml(s.groupName || 'Genel')}</span></td>
+        <td><span class="badge">${escapeHtml(behaviorTxt)}</span></td>
+        <td style="font-family:monospace; font-size:12px; color:${s.macAddress ? 'var(--primary)' : 'var(--text-muted)'};">${escapeHtml(s.macAddress || 'Atanmadı')}</td>
+        <td><span class="badge ${s.isOnline ? 'badge-success' : ''}">${s.isOnline ? 'Çevrimiçi' : 'Çevrimdışı'}</span></td>
+        <td style="text-align:right; white-space:nowrap;">
+          <button class="btn btn-primary btn-sm" onclick="openDeviceBehaviorPage('${escapeHtml(s.deviceCode)}')">Davranış & Kayan Yazı</button>
+          <button class="btn btn-soft btn-sm" onclick="triggerRemoteReload('${escapeHtml(s.deviceCode)}')" title="Bu ekranı uzaktan yenile">Yenile</button>
+          <button class="btn btn-soft btn-sm" onclick="openEditScreenMac('${escapeHtml(s.deviceCode)}')">MAC</button>
+          <a href="../player/index.html?device=${encodeURIComponent(s.deviceCode)}" target="_blank" class="btn btn-secondary btn-sm">Aç</a>
+          <button class="btn btn-danger btn-sm" onclick="deleteScreen('${escapeHtml(s.id)}', '${escapeHtml(s.deviceCode)}')">Sil</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
 }
 
 async function loadPendingDevices() {

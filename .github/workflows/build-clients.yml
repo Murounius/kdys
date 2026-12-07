@@ -68,6 +68,7 @@ jobs:
   publish-release:
     name: Indirme Sayfasina (Releases) Yukle
     needs: [build-windows-exe, build-android-tv-apk]
+    if: always() && (needs.build-android-tv-apk.result == 'success' || needs.build-windows-exe.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - name: Derlenen dosyalari topla
@@ -78,13 +79,15 @@ jobs:
       - name: GitHub Releases sayfasinda yayinla
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0-latest
+          tag_name: v2.1-latest
           name: KDYS Kurulum Dosyalari (Windows EXE + Android/Google TV APK)
+          make_latest: true
+          fail_on_unmatched_files: false
           body: |
             Asagidaki kurulum dosyalarini dogrudan indirebilirsiniz:
             - **KDYS-Android-GoogleTV.apk**: Android tablet ve Google TV cihazlari icin
-            - **KDYS Ekran Setup 2.0.0.exe**: Windows kurulum sihirbazi
-            - **KDYS Ekran 2.0.0.exe**: Windows kurulumsuz tasinabilir surum
+            - **KDYS Ekran Setup .exe**: Windows kurulum sihirbazi (otomatik guncelleme destekli)
+            - **KDYS Ekran .exe**: Windows kurulumsuz tasinabilir surum
           files: |
             release-files/KDYS-Android-GoogleTV-APK/*.apk
             release-files/KDYS-Windows-Kurulum/*.exe

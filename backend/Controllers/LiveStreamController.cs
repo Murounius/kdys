@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
+using Kdys.Api.Data;
 using Kdys.Api.Hubs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 
 namespace Kdys.Api.Controllers;
 
@@ -16,12 +18,14 @@ namespace Kdys.Api.Controllers;
 public class LiveStreamController : ControllerBase
 {
     private readonly IHubContext<ScreenHub> _hub;
+    private readonly KdysDbContext _db;
 
     private static readonly ConcurrentDictionary<string, LiveStreamChannelState> _channels = new();
 
-    public LiveStreamController(IHubContext<ScreenHub> hub)
+    public LiveStreamController(IHubContext<ScreenHub> hub, KdysDbContext db)
     {
         _hub = hub;
+        _db = db;
     }
 
     [HttpGet("channels")]
@@ -96,6 +100,15 @@ public class LiveStreamController : ControllerBase
         if (string.Equals(state.Target, "ALL", StringComparison.OrdinalIgnoreCase))
         {
             await _hub.Clients.All.SendAsync("LiveStreamStarted", payload);
+        }
+        else if (state.Target.StartsWith("GROUP:", StringComparison.OrdinalIgnoreCase))
+        {
+            var grpName = state.Target.Substring(6).Trim();
+            var codes = await _db.Screens.Where(s => s.GroupName == grpName).Select(s => s.DeviceCode).ToListAsync();
+            foreach (var code in codes)
+            {
+                await _hub.Clients.Group($"device_{code}").SendAsync("LiveStreamStarted", payload);
+            }
         }
         else if (!string.Equals(state.Target, "SLIDE_ONLY", StringComparison.OrdinalIgnoreCase))
         {

@@ -1015,159 +1015,179 @@
       color: #93c5fd;
       margin-top: 2px;
     }
-    .sem-table-body {
-      display: flex;
-      flex: 1;
-      min-height: 0;
-      overflow: hidden;
+    .sem-slide-shell > .main-zone-weekly-table {
+      flex: 1 1 0 !important;
+      height: auto !important;
+      min-height: 0 !important;
     }
 
-    /* GÜNLER ARASI KURUMSAL RENK TONLARI (Her gün belirgin, göz yormayan ayrı tonda) */
-    .sem-day-tone-0 { --sem-accent: #38bdf8; --sem-head-bg: linear-gradient(180deg, rgba(14, 165, 233, 0.34), rgba(14, 165, 233, 0.14)); --sem-col-bg: rgba(14, 116, 144, 0.13); --sem-row-odd: rgba(12, 34, 54, 0.78); --sem-row-even: rgba(23, 56, 82, 0.72); }
-    .sem-day-tone-1 { --sem-accent: #a78bfa; --sem-head-bg: linear-gradient(180deg, rgba(139, 92, 246, 0.34), rgba(139, 92, 246, 0.14)); --sem-col-bg: rgba(91, 33, 182, 0.13); --sem-row-odd: rgba(24, 21, 56, 0.78); --sem-row-even: rgba(42, 34, 84, 0.72); }
-    .sem-day-tone-2 { --sem-accent: #34d399; --sem-head-bg: linear-gradient(180deg, rgba(16, 185, 129, 0.34), rgba(16, 185, 129, 0.14)); --sem-col-bg: rgba(6, 95, 70, 0.14); --sem-row-odd: rgba(11, 38, 36, 0.78); --sem-row-even: rgba(20, 62, 56, 0.72); }
-    .sem-day-tone-3 { --sem-accent: #60a5fa; --sem-head-bg: linear-gradient(180deg, rgba(59, 130, 246, 0.34), rgba(59, 130, 246, 0.14)); --sem-col-bg: rgba(30, 64, 175, 0.14); --sem-row-odd: rgba(15, 29, 58, 0.78); --sem-row-even: rgba(28, 49, 90, 0.72); }
-    .sem-day-tone-4 { --sem-accent: #f472b6; --sem-head-bg: linear-gradient(180deg, rgba(236, 72, 153, 0.32), rgba(236, 72, 153, 0.12)); --sem-col-bg: rgba(131, 24, 67, 0.13); --sem-row-odd: rgba(44, 18, 38, 0.78); --sem-row-even: rgba(68, 28, 58, 0.72); }
-    .sem-day-tone-5 { --sem-accent: #2dd4bf; --sem-head-bg: linear-gradient(180deg, rgba(20, 184, 166, 0.34), rgba(20, 184, 166, 0.14)); --sem-col-bg: rgba(17, 94, 89, 0.14); --sem-row-odd: rgba(13, 39, 43, 0.78); --sem-row-even: rgba(22, 64, 68, 0.72); }
-    .sem-day-tone-6 { --sem-accent: #fb923c; --sem-head-bg: linear-gradient(180deg, rgba(249, 115, 22, 0.32), rgba(249, 115, 22, 0.12)); --sem-col-bg: rgba(154, 52, 18, 0.13); --sem-row-odd: rgba(46, 26, 16, 0.78); --sem-row-even: rgba(70, 40, 24, 0.72); }
-
-    .sem-header-day {
-      background: var(--sem-head-bg) !important;
-      border-top: 3px solid var(--sem-accent) !important;
-      border-left: 2px solid rgba(148, 163, 184, 0.32) !important;
-      color: #f8fafc !important;
-    }
-    .sem-header-day:first-child { border-left: none !important; }
-    .sem-header-day.today {
-      background: linear-gradient(180deg, rgba(251, 191, 36, 0.42), rgba(245, 158, 11, 0.22)) !important;
-      border-top: 4px solid #fbbf24 !important;
-      border-left: 3px solid #fbbf24 !important;
-      border-right: 3px solid #fbbf24 !important;
-      color: #fef08a !important;
-    }
-
-    .sem-day-col {
-      background: var(--sem-col-bg) !important;
-      border-left: 2px solid rgba(148, 163, 184, 0.3) !important;
-      padding: 8px 9px !important;
-      gap: 6px !important;
-    }
-    .sem-day-col:first-child { border-left: none !important; }
-    .sem-day-col.today {
-      --sem-accent: #fbbf24;
-      --sem-row-odd: rgba(66, 42, 8, 0.74);
-      --sem-row-even: rgba(94, 60, 12, 0.68);
-    }
-
-    /* SATIRLAR ARASI ZEBRA KART TONLAMASI */
-    .sem-session-block {
-      padding: 7px 9px;
-      border-radius: 9px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-left: 3.5px solid var(--sem-accent, #38bdf8);
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
+    /* SEMİNER SİMETRİK TABLO (Yazıları alttan asla kesmez, tüm günlerde satır yüksekliklerini %100 eşitler) */
+    .sem-table-viewport {
       flex: 1 1 0;
       min-height: 0;
-      gap: 3px;
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
     }
-    .sem-session-block:nth-child(odd) {
-      background: var(--sem-row-odd, rgba(15, 23, 42, 0.72));
+    .sem-matrix-table {
+      width: 100%;
+      height: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      border-spacing: 0;
     }
-    .sem-session-block:nth-child(even) {
-      background: var(--sem-row-even, rgba(30, 41, 59, 0.72));
-      border-color: rgba(255, 255, 255, 0.16);
+
+    /* GÜNLER ARASI YUMUŞAK KURUMSAL TONLAR */
+    .sem-day-tone-0 { --sem-accent: #38bdf8; --sem-head-bg: linear-gradient(180deg, rgba(14, 165, 233, 0.34), rgba(14, 165, 233, 0.14)); --sem-col-bg: rgba(14, 116, 144, 0.12); --sem-row-odd: rgba(15, 23, 42, 0.36); --sem-row-even: rgba(56, 189, 248, 0.09); }
+    .sem-day-tone-1 { --sem-accent: #a78bfa; --sem-head-bg: linear-gradient(180deg, rgba(139, 92, 246, 0.34), rgba(139, 92, 246, 0.14)); --sem-col-bg: rgba(91, 33, 182, 0.12); --sem-row-odd: rgba(15, 23, 42, 0.36); --sem-row-even: rgba(167, 139, 250, 0.09); }
+    .sem-day-tone-2 { --sem-accent: #34d399; --sem-head-bg: linear-gradient(180deg, rgba(16, 185, 129, 0.34), rgba(16, 185, 129, 0.14)); --sem-col-bg: rgba(6, 95, 70, 0.12); --sem-row-odd: rgba(15, 23, 42, 0.36); --sem-row-even: rgba(52, 211, 153, 0.09); }
+    .sem-day-tone-3 { --sem-accent: #60a5fa; --sem-head-bg: linear-gradient(180deg, rgba(59, 130, 246, 0.34), rgba(59, 130, 246, 0.14)); --sem-col-bg: rgba(30, 64, 175, 0.12); --sem-row-odd: rgba(15, 23, 42, 0.36); --sem-row-even: rgba(96, 165, 250, 0.09); }
+    .sem-day-tone-4 { --sem-accent: #f472b6; --sem-head-bg: linear-gradient(180deg, rgba(236, 72, 153, 0.32), rgba(236, 72, 153, 0.12)); --sem-col-bg: rgba(131, 24, 67, 0.12); --sem-row-odd: rgba(15, 23, 42, 0.36); --sem-row-even: rgba(244, 114, 182, 0.09); }
+    .sem-day-tone-5 { --sem-accent: #2dd4bf; --sem-head-bg: linear-gradient(180deg, rgba(20, 184, 166, 0.34), rgba(20, 184, 166, 0.14)); --sem-col-bg: rgba(17, 94, 89, 0.12); --sem-row-odd: rgba(15, 23, 42, 0.36); --sem-row-even: rgba(45, 212, 191, 0.09); }
+    .sem-day-tone-6 { --sem-accent: #fb923c; --sem-head-bg: linear-gradient(180deg, rgba(249, 115, 22, 0.32), rgba(249, 115, 22, 0.12)); --sem-col-bg: rgba(154, 52, 18, 0.12); --sem-row-odd: rgba(15, 23, 42, 0.36); --sem-row-even: rgba(251, 146, 60, 0.09); }
+
+    .sem-matrix-th {
+      background: var(--sem-head-bg);
+      border-top: 3px solid var(--sem-accent);
+      border-left: 2px solid rgba(148, 163, 184, 0.32);
+      border-bottom: 3px solid #38bdf8;
+      color: #f8fafc;
+      font-size: 14px;
+      font-weight: 800;
+      padding: 8px 6px;
+      text-align: center;
+      vertical-align: middle;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .sem-session-block.is-break {
-      background: linear-gradient(90deg, rgba(245, 158, 11, 0.2), rgba(180, 83, 9, 0.12)) !important;
-      border-color: rgba(251, 191, 36, 0.32) !important;
-      border-left: 3.5px solid #f59e0b !important;
+    .sem-matrix-th.first-col { border-left: none; }
+    .sem-matrix-th.today {
+      background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%) !important;
+      border-top: 3px solid #fef08a !important;
+      border-left: 3px solid #fbbf24 !important;
+      border-right: 3px solid #fbbf24 !important;
+      color: #090d16 !important;
+      font-weight: 900;
     }
-    .sem-session-block.live-now {
-      background: linear-gradient(90deg, rgba(16, 185, 129, 0.3), rgba(5, 150, 105, 0.18)) !important;
-      border: 1.5px solid #34d399 !important;
-      border-left: 4px solid #10b981 !important;
-      box-shadow: 0 0 14px rgba(16, 185, 129, 0.28);
+
+    /* TABLO HÜCRELERİ (<tr> tüm sütunları en uzun metnin yüksekliğine doğal olarak eşitler ve metni ASLA kesmez) */
+    .sem-matrix-cell {
+      vertical-align: top;
+      padding: var(--sem-pad-y, 6px) 10px;
+      border-left: 2px solid rgba(148, 163, 184, 0.28);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
+    .sem-matrix-cell.first-col { border-left: none; }
+    .sem-matrix-cell.row-odd { background: var(--sem-row-odd, rgba(15, 23, 42, 0.36)); }
+    .sem-matrix-cell.row-even { background: var(--sem-row-even, rgba(255, 255, 255, 0.05)); }
+    .sem-matrix-cell.empty-cell {
+      background: var(--sem-col-bg);
+      border-bottom: none;
+    }
+    .sem-matrix-cell.filler-cell {
+      background: var(--sem-col-bg);
+      border-bottom: none;
+      padding: 0;
+      height: 100%;
+    }
+    .sem-matrix-cell.today {
+      --sem-accent: #fbbf24;
+      --sem-row-odd: rgba(251, 191, 36, 0.18);
+      --sem-row-even: rgba(245, 158, 11, 0.11);
+      --sem-col-bg: rgba(245, 158, 11, 0.12);
+      border-left: 3px solid #fbbf24 !important;
+      border-right: 3px solid #fbbf24 !important;
+    }
+    .sem-matrix-cell.is-break {
+      background: rgba(245, 158, 11, 0.15) !important;
+      box-shadow: inset 3px 0 0 #f59e0b;
+    }
+    .sem-matrix-cell.live-now {
+      background: rgba(16, 185, 129, 0.24) !important;
+      box-shadow: inset 4px 0 0 #10b981;
+    }
+
     .sem-session-time {
-      font-size: 11.5px;
+      font-size: var(--sem-sub-fs, 12px);
       font-weight: 800;
       color: var(--sem-accent, #38bdf8);
-      letter-spacing: 0.3px;
+      letter-spacing: 0.2px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 6px;
+      line-height: 1.2;
+      margin-bottom: 2px;
     }
-    .sem-time-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 1.5px 7px;
-      border-radius: 5px;
-      background: rgba(0, 0, 0, 0.34);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-    }
-    .wt-day-col.today .sem-session-time {
+    .sem-matrix-cell.today .sem-session-time {
       color: #fde047;
     }
     .sem-session-title {
+      font-size: var(--sem-title-fs, 15px);
       font-weight: 700;
       color: #f8fafc;
-      line-height: 1.26;
+      line-height: 1.24;
+      overflow-wrap: anywhere;
       word-break: break-word;
     }
-    .wt-day-col.today .sem-session-title {
+    .sem-matrix-cell.today .sem-session-title {
       color: #fef9c3;
       font-weight: 800;
     }
     .sem-session-meta {
-      font-size: 11.5px;
+      font-size: var(--sem-sub-fs, 12px);
       font-weight: 600;
       color: #cbd5e1;
-      opacity: 0.88;
-      line-height: 1.22;
+      opacity: 0.9;
+      line-height: 1.2;
+      margin-top: 2px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
-    .wt-day-col.today .sem-session-meta {
+    .sem-matrix-cell.today .sem-session-meta {
       color: #fde68a;
-      opacity: 0.92;
+      opacity: 0.95;
     }
+    /* GÜNÜN AKIŞI (Sade Yatay Çizgili Geniş Liste — Kutucuksuz) */
     .sem-daily-list {
       flex: 1;
       min-height: 0;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
-      gap: 10px;
-      padding: 12px 14px;
-      align-content: start;
+      display: flex;
+      flex-direction: column;
       overflow: hidden;
     }
-    .sem-daily-card {
-      background: rgba(15, 23, 42, 0.68);
-      border: 1px solid rgba(56, 189, 248, 0.22);
-      border-left: 4px solid #38bdf8;
-      border-radius: 12px;
-      padding: 12px 16px;
+    .sem-daily-row {
+      flex: 0 0 auto;
       display: flex;
       align-items: center;
-      gap: 16px;
+      gap: 20px;
+      padding: 12px 22px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
     }
-    .sem-daily-card.live-now {
-      border-color: rgba(16, 185, 129, 0.55);
-      border-left-color: #10b981;
-      background: rgba(16, 185, 129, 0.14);
+    .sem-daily-row:last-child { border-bottom: none; }
+    .sem-daily-row:nth-child(odd) { background: rgba(15, 23, 42, 0.45); }
+    .sem-daily-row:nth-child(even) { background: rgba(30, 41, 59, 0.42); }
+    .sem-daily-row.is-break {
+      background: rgba(245, 158, 11, 0.13) !important;
+      border-left: 4px solid #f59e0b;
     }
-    .sem-daily-time-box {
-      min-width: 130px;
-      padding: 8px 10px;
-      border-radius: 8px;
-      background: rgba(56, 189, 248, 0.14);
-      color: #7dd3fc;
+    .sem-daily-row.live-now {
+      background: rgba(16, 185, 129, 0.2) !important;
+      border-left: 5px solid #10b981;
+    }
+    .sem-daily-time-col {
+      min-width: 155px;
       font-weight: 900;
-      font-size: 14px;
-      text-align: center;
+      font-size: 16px;
+      color: #38bdf8;
+      letter-spacing: 0.3px;
       flex-shrink: 0;
+      border-right: 2px solid rgba(148, 163, 184, 0.22);
+      padding-right: 16px;
     }
 
     /* TAM EKRAN SLAYT MODU (fullscreen_slideshow) KONTEYNERİ */
@@ -1621,6 +1641,10 @@
     }
   }
 
+  window.currentScreenProfile = null;
+  window.currentScreenBehavior = null;
+  window.currentScreenGroupName = 'Genel';
+
   function isCurrentScreenDining() {
     if (urlParams.get('noMenu') === '1') return false;
     const sType = (window.kioskScreenType || '').toLowerCase();
@@ -1633,11 +1657,64 @@
       || sType === 'lectern' || sType === 'conferencelectern' || sType === 'conferencedesk';
   }
 
+  function resolveScreenBehaviorProfile(screenProfile, cfg, isDiningDefault) {
+    const defaults = {
+      behaviorMode: 'custom_mix',
+      showDiningMenu: isDiningDefault ? (cfg.showWeeklySummaryInSideZone !== false && cfg.showWeeklySummaryInSideZone !== 'false') : false,
+      diningSlideDuration: parseInt(cfg.sideZoneSlideIntervalSeconds, 10) || 15,
+      showSeminars: true,
+      showSlides: true,
+      liveStreamChannel: 'canli-1',
+      liveStreamYoutubeUrl: '',
+      announcementTitle: 'KURUMSAL DUYURU',
+      announcementBody: '',
+      announcementBgColor: '#0f172a',
+      showTicker: isDiningDefault ? (cfg.showMarqueeTicker !== false) : false,
+      tickerText: '',
+      headerSubtitle: isDiningDefault ? 'Yemekhane Bilgi Sistemi' : (screenProfile?.name || 'Bilgi ve Yayın Ekranı'),
+      safePadX: null,
+      safePadY: null,
+      liveEnabled: false,
+      liveSourceType: 'youtube',
+      liveShowMode: 'fullscreen',
+      liveLoopDuration: 60,
+      liveTitle: 'Canlı Yayın'
+    };
+
+    let merged = defaults;
+    if (screenProfile && screenProfile.currentConfigJson) {
+      try {
+        const parsed = typeof screenProfile.currentConfigJson === 'string'
+          ? JSON.parse(screenProfile.currentConfigJson)
+          : screenProfile.currentConfigJson;
+        if (parsed && typeof parsed === 'object') {
+          merged = { ...defaults, ...parsed };
+        }
+      } catch (e) {}
+    }
+    // Eski "Sadece Canlı Yayın" davranışı → ekran bazlı tam ekran canlı yayın
+    if (merged.behaviorMode === 'only_livestream') {
+      merged = {
+        ...merged,
+        behaviorMode: 'custom_mix',
+        liveEnabled: true,
+        liveShowMode: 'fullscreen',
+        liveSourceType: merged.liveStreamYoutubeUrl ? 'youtube' : 'channel'
+      };
+    }
+    return merged;
+  }
+
   function isItemAllowedOnCurrentScreen(item, hideMenu) {
     const target = String(item?.targetScreen || 'ALL').trim();
     if (!target || target === 'ALL') return true;
     if (target === 'DINING_ONLY') return !hideMenu;
     if (target === 'GENERAL_ONLY') return !!hideMenu;
+    if (target.toUpperCase().startsWith('GROUP:')) {
+      const targetGrp = target.slice(6).trim().toLocaleLowerCase('tr-TR');
+      const myGrp = String(window.currentScreenGroupName || 'Genel').trim().toLocaleLowerCase('tr-TR');
+      return targetGrp === myGrp;
+    }
     return target.toUpperCase() === String(deviceCode || '').toUpperCase();
   }
 
@@ -1696,10 +1773,11 @@
     // currentServerTime her saniye değiştiği için karşılaştırmadan hariç tutulur (aksi halde her 30 sn'de slayt sıfırlanır!)
     const currentJson = JSON.stringify({
       hideMenu,
+      screenProfile: data.screenProfile || null,
       config: data.config,
-      activeMeal: hideMenu ? null : data.activeMeal,
-      nextMeals: hideMenu ? null : data.nextMeals,
-      weeklyMenus: hideMenu ? null : data.weeklyMenus,
+      activeMeal: data.activeMeal,
+      nextMeals: data.nextMeals,
+      weeklyMenus: data.weeklyMenus,
       announcements: data.announcements
     });
     if (currentJson === lastRenderedDiningDataJson) {
@@ -1881,22 +1959,14 @@
     return true;
   }
 
-  function buildSeminarProgramSlideHtml(prog, cfg) {
+  function buildSeminarProgramSlideHtml(prog, cfg, forcedStyle = null) {
     const todayIso = getPlayerTodayIso();
     const validDays = (prog.days || []).filter(d => Array.isArray(d.sessions) && d.sessions.some(s => (s.title || '').trim() || (s.time || '').trim()));
     const fontSize = parseInt(prog.fontSize, 10) || parseInt(cfg?.weeklyTableFontSize, 10) || 15;
-    const dated = validDays.map(d => d.date).filter(Boolean).sort();
-
-    let rangeBadge = `${validDays.length} Günlük Program`;
-    if (dated.length === 1) {
-      rangeBadge = formatPlayerSeminarDayHeader({ date: dated[0] });
-    } else if (dated.length > 1) {
-      const f = (iso) => {
-        const [y, m, dd] = iso.split('-').map(Number);
-        return new Date(y, m - 1, dd).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' });
-      };
-      rangeBadge = `📅 ${f(dated[0])} – ${f(dated[dated.length - 1])} (${validDays.length} Gün)`;
-    }
+    const isBreakSession = (title) => {
+      const t = String(title || '').toLocaleLowerCase('tr-TR');
+      return /(öğle yemeği|yemek arası|çay|kahve|ikram|\bara\b|mola|dinlenme|serbest zaman)/.test(t);
+    };
 
     const bannerHtml = `
       <div class="sem-slide-banner">
@@ -1908,134 +1978,177 @@
     `;
 
     const todayDayObj = validDays.find(d => d.date === todayIso);
-    const useDailyFocus = (prog.displayStyle === 'daily_focus' && todayDayObj) || (validDays.length === 1);
+    const effectiveStyle = forcedStyle || prog.displayStyle || 'weekly_table';
+    const useDailyFocus = (effectiveStyle === 'daily_focus' && todayDayObj) || (effectiveStyle === 'daily_focus' && !forcedStyle) || (validDays.length === 1);
 
     if (useDailyFocus) {
       const targetDay = todayDayObj || validDays[0];
       const isTodayCol = targetDay.date === todayIso;
-      const cardsHtml = (targetDay.sessions || []).map(s => {
+      const rowsHtml = (targetDay.sessions || []).map(s => {
         const live = isSessionLiveRightNow(s.time, isTodayCol);
+        const brk = !live && isBreakSession(s.title);
         const metaParts = [s.speaker, s.location].filter(Boolean).map(escapePlayerHtml);
         return `
-          <div class="sem-daily-card${live ? ' live-now' : ''}">
-            ${s.time ? `<div class="sem-daily-time-box">${escapePlayerHtml(s.time)}${live ? '<div style="font-size:10px; color:#34d399; margin-top:2px;">● ŞU AN</div>' : ''}</div>` : ''}
+          <div class="sem-daily-row${brk ? ' is-break' : ''}${live ? ' live-now' : ''}">
+            ${s.time ? `<div class="sem-daily-time-col" style="font-size:${Math.max(12, fontSize + 1)}px; ${isTodayCol ? 'color:#fbbf24;' : ''}">${escapePlayerHtml(s.time)}${live ? '<div style="font-size:10.5px; color:#34d399; margin-top:2px;">● ŞU AN</div>' : ''}</div>` : ''}
             <div style="min-width:0; flex:1;">
-              <div class="sem-session-title" style="font-size:${Math.min(fontSize + 4, 24)}px;">${escapePlayerHtml(s.title || '')}</div>
-              ${metaParts.length > 0 ? `<div class="sem-session-meta" style="font-size:${Math.max(fontSize - 1, 13)}px; margin-top:4px;">${metaParts.join(' • ')}</div>` : ''}
+              <div class="sem-session-title" style="font-size:${Math.min(fontSize + 4, 34)}px;">${escapePlayerHtml(s.title || '')}</div>
+              ${metaParts.length > 0 ? `<div class="sem-session-meta" style="font-size:${Math.max(fontSize - 1, 12)}px; margin-top:3px;">${metaParts.join(' • ')}</div>` : ''}
             </div>
           </div>
         `;
       }).join('');
 
       return `
-        <div class="sem-slide-shell">
+        <div class="sem-slide-shell" data-autofit-daily="1">
           ${bannerHtml}
-          <div class="main-zone-weekly-table">
+          <div class="main-zone-weekly-table" style="min-height:0;">
             <div class="wt-header-row">
               <div class="wt-header-day${isTodayCol ? ' today' : ''}" style="border-left:none; font-size:16px;">
-                ${isTodayCol ? '<span class="wt-today-pill">★ BUGÜNÜN AKIŞI</span>' : ''}
+                ${isTodayCol ? '<span class="wt-today-pill">★ BUGÜNÜN PROGRAMI</span>' : ''}
                 <span>${escapePlayerHtml(formatPlayerSeminarDayHeader(targetDay))}</span>
               </div>
             </div>
-            <div class="sem-daily-list">${cardsHtml}</div>
+            <div class="sem-daily-list">${rowsHtml}</div>
           </div>
         </div>
       `;
     }
 
-    // ÇOK GÜNLÜ / HAFTALIK TABLO (Günler ve Satırlar Arası Belirgin Kurumsal Tonlar)
-    const isBreakSession = (title) => {
-      const t = String(title || '').toLocaleLowerCase('tr-TR');
-      return /(öğle yemeği|yemek arası|çay|kahve|ikram|\bara\b|mola|dinlenme|serbest zaman)/.test(t);
-    };
+    // ÇOK GÜNLÜ / HAFTALIK AKIŞ — SİMETRİK HTML TABLO MATRİSİ (<table>)
+    // <tr> yapısı hiçbir çözünürlükte veya DPI ölçeklemesinde (%125 / %150) satır içindeki yazıyı alttan kesmez,
+    // aynı sıradaki tüm günleri en uzun hücrenin yüksekliğine doğal olarak eşitler.
+    const maxSessions = Math.max(1, ...validDays.map(d => (d.sessions || []).length));
+    const userFontSize = Math.max(10, Math.min(32, fontSize));
+    const subFontSize = Math.max(9.5, userFontSize - 2);
+    const autoPadY = maxSessions >= 8 ? 5 : (maxSessions >= 6 ? 6 : 8);
 
-    const headerCols = validDays.map((d, dIdx) => {
+    const headCells = validDays.map((d, dIdx) => {
       const isToday = d.date === todayIso;
       const toneCls = `sem-day-tone-${dIdx % 7}`;
-      return `<div class="wt-header-day sem-header-day ${toneCls}${isToday ? ' today' : ''}">
-        ${isToday ? '<span class="wt-today-pill">★ BUGÜN</span>' : ''}
-        <span>${escapePlayerHtml(formatPlayerSeminarDayHeader(d))}</span>
-      </div>`;
+      const firstCls = dIdx === 0 ? ' first-col' : '';
+      return `
+        <th class="sem-matrix-th ${toneCls}${firstCls}${isToday ? ' today' : ''}">
+          ${isToday ? '<div style="margin-bottom:2px;"><span class="wt-today-pill">★ BUGÜN</span></div>' : ''}
+          <div>${escapePlayerHtml(formatPlayerSeminarDayHeader(d))}</div>
+        </th>
+      `;
     }).join('');
 
-    // Yoğunluğa göre otomatik başlangıç ölçeği (sonrasında fitAllTablesToViewport tam sığdırır)
-    const maxSessions = Math.max(1, ...validDays.map(d => (d.sessions || []).length));
-    const autoFontSize = maxSessions >= 9 ? Math.min(fontSize, 11.5)
-      : maxSessions >= 7 ? Math.min(fontSize, 12.5)
-      : maxSessions >= 5 ? Math.min(fontSize, 13.5)
-      : fontSize;
-    const autoPadY = maxSessions >= 8 ? 3 : (maxSessions >= 6 ? 4 : 6);
-    const autoGap = maxSessions >= 8 ? 3 : (maxSessions >= 6 ? 4 : 6);
+    const bodyRows = [];
+    for (let r = 0; r < maxSessions; r++) {
+      const rowParityCls = (r % 2 === 0) ? 'row-odd' : 'row-even';
+      const tds = validDays.map((d, dIdx) => {
+        const isToday = d.date === todayIso;
+        const toneCls = `sem-day-tone-${dIdx % 7}`;
+        const firstCls = dIdx === 0 ? ' first-col' : '';
+        const s = (d.sessions || [])[r];
 
-    const dayCols = validDays.map((d, dIdx) => {
-      const isToday = d.date === todayIso;
-      const toneCls = `sem-day-tone-${dIdx % 7}`;
-      const sessionsHtml = (d.sessions || []).map(s => {
+        if (!s) {
+          return `<td class="sem-matrix-cell empty-cell ${toneCls}${firstCls}${isToday ? ' today' : ''}"></td>`;
+        }
+
         const live = isSessionLiveRightNow(s.time, isToday);
         const brk = !live && isBreakSession(s.title);
         const metaParts = [s.speaker, s.location].filter(Boolean).map(escapePlayerHtml);
         return `
-          <div class="sem-session-block${brk ? ' is-break' : ''}${live ? ' live-now' : ''}" style="padding:${autoPadY}px 8px;">
-            ${s.time ? `<div class="sem-session-time" style="font-size:${Math.max(autoFontSize - 2.5, 9.5)}px;"><span class="sem-time-pill">${escapePlayerHtml(s.time)}</span>${live ? '<span style="color:#34d399; font-size:10px; font-weight:900;">● ŞU AN</span>' : ''}</div>` : ''}
-            <div class="sem-session-title" style="font-size:${autoFontSize}px;">${escapePlayerHtml(s.title || '')}</div>
-            ${metaParts.length > 0 ? `<div class="sem-session-meta" style="font-size:${Math.max(autoFontSize - 2, 9.5)}px;">${metaParts.join(' • ')}</div>` : ''}
-          </div>
+          <td class="sem-matrix-cell ${rowParityCls} ${toneCls}${firstCls}${isToday ? ' today' : ''}${brk ? ' is-break' : ''}${live ? ' live-now' : ''}">
+            ${s.time ? `<div class="sem-session-time"><span>${escapePlayerHtml(s.time)}</span>${live ? '<span style="color:#34d399; font-size:10px; font-weight:900;">● ŞU AN</span>' : ''}</div>` : ''}
+            <div class="sem-session-title">${escapePlayerHtml(s.title || '')}</div>
+            ${metaParts.length > 0 ? `<div class="sem-session-meta">${metaParts.join(' • ')}</div>` : ''}
+          </td>
         `;
       }).join('');
-      return `<div class="wt-day-col sem-day-col ${toneCls}${isToday ? ' today' : ''}" style="gap:${autoGap}px !important; padding:6px 7px !important;">${sessionsHtml}</div>`;
+      bodyRows.push(`<tr>${tds}</tr>`);
+    }
+
+    const fillerTds = validDays.map((d, dIdx) => {
+      const isToday = d.date === todayIso;
+      const toneCls = `sem-day-tone-${dIdx % 7}`;
+      const firstCls = dIdx === 0 ? ' first-col' : '';
+      return `<td class="sem-matrix-cell filler-cell ${toneCls}${firstCls}${isToday ? ' today' : ''}"></td>`;
     }).join('');
+    bodyRows.push(`<tr class="sem-filler-row" style="height:100%;">${fillerTds}</tr>`);
 
     return `
       <div class="sem-slide-shell" data-autofit-seminar="1">
         ${bannerHtml}
         <div class="main-zone-weekly-table" style="min-height:0;">
-          <div class="wt-header-row">
-            ${headerCols}
-          </div>
-          <div class="sem-table-body">
-            <div class="wt-days-row">${dayCols}</div>
+          <div class="sem-table-viewport">
+            <table class="sem-matrix-table"
+                   data-base-fs="${userFontSize}"
+                   data-base-pad="${autoPadY}"
+                   style="--sem-title-fs:${userFontSize}px; --sem-sub-fs:${subFontSize}px; --sem-pad-y:${autoPadY}px;">
+              <thead><tr>${headCells}</tr></thead>
+              <tbody>${bodyRows.join('')}</tbody>
+            </table>
           </div>
         </div>
       </div>
     `;
   }
 
-  // Seminer ve Yemek Menüsü tablolarını ekrana %100 otomatik sığdır (taşma/kesilme olmaz)
+  // Seminer ve Yemek Menüsü satırlarını hiçbir yazıyı kesmeden ve simetriyi bozmadan ekrana %100 sığdır
   function fitAllTablesToViewport() {
-    // 1. Seminer sütunlarını kontrol et ve taşan varsa kademeli küçült
-    document.querySelectorAll('.sem-slide-shell[data-autofit-seminar="1"]').forEach(shell => {
-      const cols = Array.from(shell.querySelectorAll('.sem-day-col'));
-      if (cols.length === 0 || cols[0].clientHeight < 60) return;
+    // 1. Haftalık seminer tablosu: gerçek tablo doğal yüksekliğini (offsetHeight) ölçüp tek ortak ölçek uygular
+    document.querySelectorAll('.sem-slide-shell[data-autofit-seminar="1"] .sem-table-viewport').forEach(vp => {
+      const tbl = vp.querySelector('.sem-matrix-table');
+      if (!tbl || vp.clientHeight < 80) return;
 
-      const hasOverflow = () => cols.some(c => c.scrollHeight > c.clientHeight + 2);
-      if (!hasOverflow()) return;
+      const fillerRow = tbl.querySelector('.sem-filler-row');
+      if (fillerRow) fillerRow.style.display = 'none';
+      tbl.style.height = 'auto';
+      tbl.style.zoom = '';
+
+      let titleFs = parseFloat(tbl.dataset.baseFs) || 15;
+      let padY = parseFloat(tbl.dataset.basePad) || 6;
+
+      tbl.style.setProperty('--sem-title-fs', titleFs + 'px');
+      tbl.style.setProperty('--sem-sub-fs', Math.max(9.5, titleFs - 2) + 'px');
+      tbl.style.setProperty('--sem-pad-y', padY + 'px');
 
       let step = 0;
-      while (hasOverflow() && step < 12) {
+      while (tbl.offsetHeight > vp.clientHeight && step < 22 && titleFs > 9) {
         step++;
-        const scale = Math.max(0.62, 1 - step * 0.04);
-        cols.forEach(col => {
-          col.style.setProperty('gap', Math.max(2, Math.round(5 * scale)) + 'px', 'important');
-          col.style.setProperty('padding', Math.max(3, Math.round(6 * scale)) + 'px 6px', 'important');
-          col.querySelectorAll('.sem-session-block').forEach(b => {
-            b.style.padding = `${Math.max(2, Math.round(5 * scale))}px 6px`;
-            b.style.gap = `${Math.max(1, Math.round(2 * scale))}px`;
-          });
-          col.querySelectorAll('.sem-session-title').forEach(t => {
-            const cur = parseFloat(getComputedStyle(t).fontSize) || 13;
-            t.style.fontSize = Math.max(9.5, cur - 0.7) + 'px';
-            t.style.lineHeight = '1.15';
-          });
-          col.querySelectorAll('.sem-session-time, .sem-session-meta').forEach(m => {
-            const cur = parseFloat(getComputedStyle(m).fontSize) || 11;
-            m.style.fontSize = Math.max(8.5, cur - 0.5) + 'px';
-            m.style.lineHeight = '1.1';
-          });
+        titleFs = Math.max(9, +(titleFs - 0.5).toFixed(1));
+        padY = Math.max(2, +(padY - 0.3).toFixed(1));
+        tbl.style.setProperty('--sem-title-fs', titleFs + 'px');
+        tbl.style.setProperty('--sem-sub-fs', Math.max(8, +(titleFs - 1.8).toFixed(1)) + 'px');
+        tbl.style.setProperty('--sem-pad-y', padY + 'px');
+      }
+
+      // Çok yüksek Windows DPI ölçeklemesinde (%150-%175) hâlâ birkaç piksel taşıyorsa orantılı zoom ile sıfır kesilmeyle sığdır
+      if (tbl.offsetHeight > vp.clientHeight && vp.clientHeight > 100) {
+        const z = Math.max(0.72, (vp.clientHeight - 2) / tbl.offsetHeight);
+        tbl.style.zoom = z.toFixed(3);
+      }
+
+      if (fillerRow) fillerRow.style.display = '';
+      tbl.style.height = '100%';
+    });
+
+    // 2. Günün akışı (daily_focus) listesinde taşma varsa satır boşluğunu ve fontu küçült
+    document.querySelectorAll('.sem-slide-shell[data-autofit-daily="1"] .sem-daily-list').forEach(listEl => {
+      if (listEl.clientHeight < 60) return;
+      let step = 0;
+      while (listEl.scrollHeight > listEl.clientHeight + 2 && step < 12) {
+        step++;
+        const padY = Math.max(4, 11 - step);
+        listEl.querySelectorAll('.sem-daily-row').forEach(r => {
+          r.style.padding = `${padY}px 18px`;
+        });
+        listEl.querySelectorAll('.sem-session-title').forEach(t => {
+          const cur = parseFloat(getComputedStyle(t).fontSize) || 18;
+          t.style.fontSize = Math.max(12, cur - 0.8) + 'px';
+        });
+        listEl.querySelectorAll('.sem-daily-time-col').forEach(tc => {
+          const cur = parseFloat(getComputedStyle(tc).fontSize) || 15;
+          tc.style.fontSize = Math.max(11.5, cur - 0.6) + 'px';
         });
       }
     });
 
-    // 2. Yemek menüsü hücrelerinde taşma varsa satır içi boşluğu ve fontu hafifçe sıkıştır
+    // 3. Yemek menüsü hücrelerinde taşma varsa satır içi boşluğu ve fontu hafifçe sıkıştır
     document.querySelectorAll('.main-zone-weekly-table .wt-meal-row .wt-day-col').forEach(col => {
       if (col.clientHeight < 30) return;
       let guard = 0;
@@ -2050,6 +2163,52 @@
       }
     });
   }
+  function applyScreenSafeMargins(cfg) {
+    const appEl = document.getElementById('app');
+    if (!appEl) return;
+    let remotePadX = 0, remotePadY = 0;
+    if (cfg && cfg.mainZoneCustomMediaJson) {
+      try {
+        const parsed = typeof cfg.mainZoneCustomMediaJson === 'string'
+          ? JSON.parse(cfg.mainZoneCustomMediaJson)
+          : cfg.mainZoneCustomMediaJson;
+        if (parsed && !Array.isArray(parsed) && parsed._safeMargin) {
+          remotePadX = parseInt(parsed._safeMargin.padX, 10) || 0;
+          remotePadY = parseInt(parsed._safeMargin.padY, 10) || 0;
+        }
+      } catch (e) {}
+    }
+    const localX = localStorage.getItem('kdys_local_safe_padx');
+    const localY = localStorage.getItem('kdys_local_safe_pady');
+    const devPadX = (window.currentScreenBehavior && window.currentScreenBehavior.safePadX != null && Number(window.currentScreenBehavior.safePadX) > 0)
+      ? parseInt(window.currentScreenBehavior.safePadX, 10)
+      : remotePadX;
+    const devPadY = (window.currentScreenBehavior && window.currentScreenBehavior.safePadY != null && Number(window.currentScreenBehavior.safePadY) > 0)
+      ? parseInt(window.currentScreenBehavior.safePadY, 10)
+      : remotePadY;
+    const padX = localX !== null ? (parseInt(localX, 10) || 0) : devPadX;
+    const padY = localY !== null ? (parseInt(localY, 10) || 0) : devPadY;
+    appEl.style.padding = `${Math.max(0, padY)}px ${Math.max(0, padX)}px`;
+    const lbl = document.getElementById('kioskSafePadLabel');
+    if (lbl) lbl.textContent = `Sol/Sağ: ${padX}px • Üst/Alt: ${padY}px`;
+  }
+
+  function adjustLocalSafeMargin(axis, delta) {
+    const key = axis === 'x' ? 'kdys_local_safe_padx' : 'kdys_local_safe_pady';
+    const cur = parseInt(localStorage.getItem(key) || '0', 10) || 0;
+    const next = Math.max(0, Math.min(120, cur + delta));
+    localStorage.setItem(key, String(next));
+    applyScreenSafeMargins(window.diningConfig || {});
+    setTimeout(fitAllTablesToViewport, 60);
+  }
+
+  function resetLocalSafeMargin() {
+    localStorage.removeItem('kdys_local_safe_padx');
+    localStorage.removeItem('kdys_local_safe_pady');
+    applyScreenSafeMargins(window.diningConfig || {});
+    setTimeout(fitAllTablesToViewport, 60);
+  }
+
   // 2K / 4K TV'lerde (Windows %100 ölçeklemede 3840x2160 vb.) görüntünün ekranın yarısında küçük kalmasını önle
   function syncHiDpiViewportZoom() {
     const appEl = document.getElementById('app');
@@ -2459,97 +2618,207 @@
       `<img src="${fullLogoUrl}" alt="Kurum Logosu" class="inst-logo" onerror="this.style.display='none'" />` : 
       '';
 
-    // Kayan Ticker Duyuru Bandı
-    const showTicker = (cfg.showMarqueeTicker !== false) && !!(cfg.marqueeTickerText && cfg.marqueeTickerText.trim().length > 0);
+    // Bu ekranın sunucudaki bireysel profili, grubu ve davranış/kayan yazı ayarları
+    const sProf = data.screenProfile || null;
+    window.currentScreenProfile = sProf;
+    window.currentScreenGroupName = (sProf && sProf.groupName) ? sProf.groupName : 'Genel';
+    const isDiningRole = sProf
+      ? (String(sProf.type || '').toLowerCase() === 'dininghall' || String(sProf.deviceCode || '').includes('DINE'))
+      : !hideMenu;
+    const bProf = resolveScreenBehaviorProfile(sProf, cfg, isDiningRole && urlParams.get('noMenu') !== '1');
+    window.currentScreenBehavior = bProf;
+
+    const bMode = bProf.behaviorMode || 'custom_mix';
+    // Bu ekrana özel canlı yayın (her ekranın kendi linki / kanalı)
+    const liveOn = bProf.liveEnabled === true
+      && (bProf.liveSourceType === 'channel' ? true : !!(bProf.liveStreamYoutubeUrl || '').trim());
+    const liveFullscreen = liveOn && bProf.liveShowMode !== 'in_loop';
+    const liveInLoop = liveOn && bProf.liveShowMode === 'in_loop';
+    const buildScreenLiveEntry = (slideId, isFirst, dur, waitEnd) => {
+      const ytUrl = (bProf.liveStreamYoutubeUrl || '').trim();
+      if (bProf.liveSourceType !== 'channel' && ytUrl) {
+        const ytId = extractPlayerYoutubeId(ytUrl);
+        return buildUnifiedSlideEntry({
+          type: 'embed',
+          title: bProf.liveTitle,
+          url: ytUrl,
+          html: ytId ? ytUrl : `<iframe src="${escapePlayerHtml(ytUrl)}"></iframe>`,
+          durationSeconds: dur,
+          waitForEnd: waitEnd
+        }, slideId, isFirst, dur);
+      }
+      return buildUnifiedSlideEntry({
+        type: 'livestream',
+        title: bProf.liveTitle || sProf?.name || 'Canlı Yayın',
+        streamId: (bProf.liveStreamChannel || 'canli-1').trim(),
+        durationSeconds: dur,
+        waitForEnd: waitEnd
+      }, slideId, isFirst, dur);
+    };
+    const wantDining = (bMode === 'only_dining') || (bMode === 'custom_mix' && !!bProf.showDiningMenu);
+    const wantSeminars = (bMode === 'only_seminar') || (bMode === 'custom_mix' && bProf.showSeminars !== false);
+    const wantSlides = (bMode === 'only_slides') || (bMode === 'custom_mix' && bProf.showSlides !== false);
+    const effectiveHideMenu = !wantDining;
+
+    // Bu Ekrana Özel Alt Kayan Yazı (Ticker) Yönetimi
+    const effectiveTickerText = (bProf.tickerText && bProf.tickerText.trim().length > 0)
+      ? bProf.tickerText.trim()
+      : (cfg.marqueeTickerText || '').trim();
+    const showTicker = (bProf.showTicker === true) && effectiveTickerText.length > 0;
     const tickerHtml = showTicker ? `
       <footer class="dining-ticker">
         <div class="ticker-label">Duyuru</div>
-        <div class="ticker-content">${cfg.marqueeTickerText}</div>
+        <div class="ticker-content">${escapePlayerHtml(effectiveTickerText)}</div>
       </footer>
     ` : '';
 
-    // Ana Görüntü Modu: Yemeksiz genel ekranlarda daima Tam Ekran Slayt Döngüsü çalışır
-    const mainZoneMode = hideMenu ? 'fullscreen_slideshow' : (cfg.mainZoneDisplayMode || 'fullscreen_slideshow');
-    const isWeeklyEnabled = !hideMenu && (cfg.showWeeklySummaryInSideZone === true || (cfg.showWeeklySummaryInSideZone !== false && cfg.showWeeklySummaryInSideZone !== 'false'));
-    const isAnnounceEnabled = (cfg.showAnnouncementsInSideZone === true);
+    const headerSubText = (bProf.headerSubtitle && bProf.headerSubtitle.trim().length > 0)
+      ? bProf.headerSubtitle.trim()
+      : (effectiveHideMenu ? 'Bilgi ve Yayın Ekranı' : 'Yemekhane Bilgi Sistemi');
+
+    // Ana Görüntü Modu
+    const mainZoneMode = (effectiveHideMenu || bMode !== 'custom_mix' || liveOn)
+      ? 'fullscreen_slideshow'
+      : (cfg.mainZoneDisplayMode || 'fullscreen_slideshow');
+    const isWeeklyEnabled = wantDining;
+    const isAnnounceEnabled = (bMode === 'custom_mix' && cfg.showAnnouncementsInSideZone === true);
 
     const activeSideSlides = [];
 
     if (mainZoneMode === 'fullscreen_slideshow') {
       // =========================================================================
-      // MOD 1: TAM EKRAN SLAYT MODU (Yemekhane veya Yemeksiz Genel/Seminer Ekranı)
+      // ÖZEL DAVRANIŞ 1: SADECE CANLI YAYIN (Tam Ekran Kesintisiz Kanal veya YouTube)
       // =========================================================================
-      if (isWeeklyEnabled) {
-        const weeklyDur = parseInt(cfg.sideZoneSlideIntervalSeconds, 10) || 15;
+      if (liveFullscreen) {
+        const entry = buildScreenLiveEntry('fsSlide_dedicated_live', true, 3600, true);
+        if (entry) activeSideSlides.push(entry);
+      }
+      // =========================================================================
+      // ÖZEL DAVRANIŞ 2: SADECE ÖZEL DUYURU PANOSU
+      // =========================================================================
+      else if (bMode === 'only_announcement') {
+        const aTitle = bProf.announcementTitle || 'KURUMSAL DUYURU';
+        const aBody = bProf.announcementBody || 'Duyuru metni yönetim panelinden güncellenebilir.';
+        const aBg = bProf.announcementBgColor || '#0f172a';
         activeSideSlides.push({
-          id: 'fsSlide_weekly',
+          id: 'fsSlide_dedicated_announce',
           html: `
-            <div class="side-card ${activeSideSlides.length === 0 ? 'active' : ''}" id="fsSlide_weekly" data-duration="${weeklyDur}" style="padding:0; background:transparent; border:none;">
-              ${buildWeeklyTableHtml(data.weeklyMenus || [], cfg)}
+            <div class="side-card active" id="fsSlide_dedicated_announce" style="justify-content:center; align-items:center; text-align:center; padding:60px; background:${escapePlayerHtml(aBg)};">
+              <div style="font-size:40px; font-weight:900; color:#fbbf24; margin-bottom:26px; letter-spacing:1px;">${escapePlayerHtml(aTitle)}</div>
+              <div style="max-width:1280px; font-size:30px; line-height:1.6; color:#f8fafc; font-weight:600; background:rgba(15,23,42,0.68); padding:44px 64px; border-radius:24px; border:2px solid rgba(251,191,36,0.35); white-space:pre-line;">${escapePlayerHtml(aBody)}</div>
             </div>
           `
         });
       }
+      // =========================================================================
+      // KARMA VEYA TEKİL MODÜL DÖNGÜSÜ (Yemek / Seminer / Slaytlar)
+      // =========================================================================
+      else {
+        if (liveInLoop) {
+          const liveDur = Math.max(10, parseInt(bProf.liveLoopDuration, 10) || 60);
+          const entry = buildScreenLiveEntry('fsSlide_screen_live', activeSideSlides.length === 0, liveDur, false);
+          if (entry) activeSideSlides.push(entry);
+        }
 
-      // Aktif Seminer / Eğitim Programları
-      seminarProgramsList.forEach((prog, pIdx) => {
-        if (isSeminarProgramVisibleToday(prog) && isItemAllowedOnCurrentScreen(prog, hideMenu)) {
-          const semDur = parseInt(prog.durationSeconds, 10) || parseInt(cfg.sideZoneSlideIntervalSeconds, 10) || 20;
+        if (isWeeklyEnabled) {
+          const weeklyDur = parseInt(bProf.diningSlideDuration, 10) || parseInt(cfg.sideZoneSlideIntervalSeconds, 10) || 15;
           activeSideSlides.push({
-            id: `fsSlide_seminar_${pIdx}`,
+            id: 'fsSlide_weekly',
             html: `
-              <div class="side-card ${activeSideSlides.length === 0 ? 'active' : ''}" id="fsSlide_seminar_${pIdx}" data-duration="${semDur}" style="padding:0; background:transparent; border:none;">
-                ${buildSeminarProgramSlideHtml(prog, cfg)}
+              <div class="side-card ${activeSideSlides.length === 0 ? 'active' : ''}" id="fsSlide_weekly" data-duration="${weeklyDur}" style="padding:0; background:transparent; border:none;">
+                ${buildWeeklyTableHtml(data.weeklyMenus || [], cfg)}
               </div>
             `
           });
         }
-      });
 
-      if (isAnnounceEnabled) {
-        const annTitle = cfg.announcementSlideTitle || 'Kurumsal Duyuru';
-        const annText = (cfg.announcementSlideText && cfg.announcementSlideText.trim().length > 0)
-          ? cfg.announcementSlideText
-          : (data.announcements && data.announcements.length > 0 ? data.announcements[0].contentText : 'Afiyet olsun. Sağlıklı ve dengeli beslenmeler dileriz.');
+        if (wantSeminars) {
+          seminarProgramsList.forEach((prog, pIdx) => {
+            if (isSeminarProgramVisibleToday(prog) && isItemAllowedOnCurrentScreen(prog, effectiveHideMenu)) {
+              const semDur = parseInt(prog.durationSeconds, 10) || parseInt(cfg.sideZoneSlideIntervalSeconds, 10) || 20;
+              const validDays = (prog.days || []).filter(d => Array.isArray(d.sessions) && d.sessions.length > 0);
+              const hasTodayDay = validDays.some(d => d.date === getPlayerTodayIso());
 
-        activeSideSlides.push({
-          id: 'fsSlide_announcement',
-          html: `
-            <div class="side-card ${activeSideSlides.length === 0 ? 'active' : ''}" id="fsSlide_announcement" style="justify-content:center; align-items:center; text-align:center; padding:60px;">
-              <div style="font-size:64px; margin-bottom:20px;">📢</div>
-              <div style="font-size:36px; font-weight:900; color:#fbbf24; margin-bottom:24px; letter-spacing:1px;">${annTitle}</div>
-              <div style="max-width:1200px; font-size:28px; line-height:1.6; color:#f8fafc; font-weight:600; background:rgba(15,23,42,0.75); padding:40px 60px; border-radius:24px; border:2px solid rgba(251,191,36,0.35);">
-                ${annText}
+              if (prog.displayStyle === 'both_slides' && validDays.length > 1) {
+                activeSideSlides.push({
+                  id: `fsSlide_seminar_${pIdx}_week`,
+                  html: `
+                    <div class="side-card ${activeSideSlides.length === 0 ? 'active' : ''}" id="fsSlide_seminar_${pIdx}_week" data-duration="${semDur}" style="padding:0; background:transparent; border:none;">
+                      ${buildSeminarProgramSlideHtml(prog, cfg, 'weekly_table')}
+                    </div>
+                  `
+                });
+                if (hasTodayDay) {
+                  activeSideSlides.push({
+                    id: `fsSlide_seminar_${pIdx}_day`,
+                    html: `
+                      <div class="side-card ${activeSideSlides.length === 0 ? 'active' : ''}" id="fsSlide_seminar_${pIdx}_day" data-duration="${semDur}" style="padding:0; background:transparent; border:none;">
+                        ${buildSeminarProgramSlideHtml(prog, cfg, 'daily_focus')}
+                      </div>
+                    `
+                  });
+                }
+              } else {
+                activeSideSlides.push({
+                  id: `fsSlide_seminar_${pIdx}`,
+                  html: `
+                    <div class="side-card ${activeSideSlides.length === 0 ? 'active' : ''}" id="fsSlide_seminar_${pIdx}" data-duration="${semDur}" style="padding:0; background:transparent; border:none;">
+                      ${buildSeminarProgramSlideHtml(prog, cfg)}
+                    </div>
+                  `
+                });
+              }
+            }
+          });
+        }
+
+        if (isAnnounceEnabled) {
+          const annTitle = cfg.announcementSlideTitle || 'Kurumsal Duyuru';
+          const annText = (cfg.announcementSlideText && cfg.announcementSlideText.trim().length > 0)
+            ? cfg.announcementSlideText
+            : (data.announcements && data.announcements.length > 0 ? data.announcements[0].contentText : 'Afiyet olsun. Sağlıklı ve dengeli beslenmeler dileriz.');
+
+          activeSideSlides.push({
+            id: 'fsSlide_announcement',
+            html: `
+              <div class="side-card ${activeSideSlides.length === 0 ? 'active' : ''}" id="fsSlide_announcement" style="justify-content:center; align-items:center; text-align:center; padding:60px;">
+                <div style="font-size:64px; margin-bottom:20px;">📢</div>
+                <div style="font-size:36px; font-weight:900; color:#fbbf24; margin-bottom:24px; letter-spacing:1px;">${annTitle}</div>
+                <div style="max-width:1200px; font-size:28px; line-height:1.6; color:#f8fafc; font-weight:600; background:rgba(15,23,42,0.75); padding:40px 60px; border-radius:24px; border:2px solid rgba(251,191,36,0.35);">
+                  ${annText}
+                </div>
               </div>
-            </div>
-          `
-        });
+            `
+          });
+        }
+
+        if (wantSlides) {
+          customMediaList.forEach((m, idx) => {
+            if (isPlayerSlideVisibleToday(m) && isItemAllowedOnCurrentScreen(m, effectiveHideMenu)) {
+              const entry = buildUnifiedSlideEntry(m, `fsSlide_custom_${idx}`, activeSideSlides.length === 0, cfg.sideZoneSlideIntervalSeconds || 15);
+              if (entry) activeSideSlides.push(entry);
+            }
+          });
+
+          externalEmbedList.forEach((emb, eIdx) => {
+            if (isPlayerSlideVisibleToday(emb) && isItemAllowedOnCurrentScreen(emb, effectiveHideMenu) && emb.html && emb.html.trim().length > 0) {
+              const entry = buildUnifiedSlideEntry({ ...emb, type: 'embed' }, `fsSlide_embed_${eIdx}`, activeSideSlides.length === 0, cfg.sideZoneSlideIntervalSeconds || 15);
+              if (entry) activeSideSlides.push(entry);
+            }
+          });
+        }
       }
 
-      customMediaList.forEach((m, idx) => {
-        if (isPlayerSlideVisibleToday(m) && isItemAllowedOnCurrentScreen(m, hideMenu)) {
-          const entry = buildUnifiedSlideEntry(m, `fsSlide_custom_${idx}`, activeSideSlides.length === 0, cfg.sideZoneSlideIntervalSeconds || 15);
-          if (entry) activeSideSlides.push(entry);
-        }
-      });
-
-      externalEmbedList.forEach((emb, eIdx) => {
-        if (isPlayerSlideVisibleToday(emb) && isItemAllowedOnCurrentScreen(emb, hideMenu) && emb.html && emb.html.trim().length > 0) {
-          const entry = buildUnifiedSlideEntry({ ...emb, type: 'embed' }, `fsSlide_embed_${eIdx}`, activeSideSlides.length === 0, cfg.sideZoneSlideIntervalSeconds || 15);
-          if (entry) activeSideSlides.push(entry);
-        }
-      });
-
-      // Fallback: Yemeksiz genel ekranda içerik yoksa temiz bekleme kartı, yemekhanede Haftalık Tablo
+      // Fallback: Gösterilecek aktif içerik yoksa
       if (activeSideSlides.length === 0) {
-        if (hideMenu) {
+        if (effectiveHideMenu) {
           activeSideSlides.push({
             id: 'fsSlide_general_idle',
             html: `
               <div class="side-card active" id="fsSlide_general_idle" style="justify-content:center; align-items:center; text-align:center; padding:60px; background:radial-gradient(circle at center, rgba(30,41,59,0.85), rgba(15,23,42,0.95));">
                 <div style="font-size:38px; font-weight:900; color:#f8fafc; margin-bottom:14px;">${escapePlayerHtml(cfg.institutionName || 'KURUMSAL DİJİTAL YAYIN SİSTEMİ')}</div>
-                <div style="font-size:20px; color:#38bdf8; font-weight:700; margin-bottom:12px;">Seminer, Canlı Yayın ve Bilgi Ekranı (${escapePlayerHtml(deviceCode)})</div>
-                <div style="font-size:15px; color:#94a3b8; max-width:720px; line-height:1.6;">Bu ekran yemek menüsü olmadan çalışır. Yönetim panelinden eklenen seminer programları, canlı yayınlar ve slaytlar burada otomatik gösterilir.</div>
+                <div style="font-size:20px; color:#38bdf8; font-weight:700; margin-bottom:12px;">${escapePlayerHtml(sProf?.name || deviceCode)} (${escapePlayerHtml(window.currentScreenGroupName)})</div>
+                <div style="font-size:15px; color:#94a3b8; max-width:720px; line-height:1.6;">Bu ekran için seçilen modülde şu an aktif yayın bulunmuyor. Yönetim paneli &gt; Cihazlar menüsünden bu ekrana tıklayarak davranışını değiştirebilirsiniz.</div>
               </div>
             `
           });
@@ -2572,7 +2841,7 @@
               ${logoHtml}
               <div class="title-group">
                 <h1>${cfg.institutionName || 'KURUMSAL DİJİTAL YAYIN SİSTEMİ'}</h1>
-                <p>${hideMenu ? 'Bilgi ve Yayın Ekranı' : 'Yemekhane Bilgi Sistemi'}</p>
+                <p>${escapePlayerHtml(headerSubText)}</p>
               </div>
             </div>
             <div class="clock-group">
@@ -2593,6 +2862,8 @@
         </div>
       `;
 
+      // Ekran kenar kesilmesini (TV / Aidata overscan) önleyen güvenli kenar boşluğu
+      applyScreenSafeMargins(cfg);
       updateTime();
       syncHiDpiViewportZoom();
       startSideSlideShow(activeSideSlides.map(s => s.id), cfg.sideZoneSlideIntervalSeconds || 15);
@@ -2878,6 +3149,10 @@
 
   async function requestViewerWebRtc(streamId, videoEl, imgEl) {
     closeViewerRtc();
+    // Android / Google TV WebView üzerinde HTTP yerel IP WebRTC siyah ekrana düşebildiği için doğrudan akıcı JPEG yedek akışını kullan
+    if (window.KdysAndroid || (/Android/i.test(navigator.userAgent) && /; wv\)/i.test(navigator.userAgent))) {
+      return;
+    }
     if (!window.kdysHubConnection || typeof RTCPeerConnection === 'undefined') return;
     activeViewerRtcTargetVideo = videoEl;
     activeViewerRtcFallbackImg = imgEl;
@@ -3193,6 +3468,7 @@
         } else if (nextEl.getAttribute('data-youtube-id')) {
           activateYoutubeSlide(nextEl);
         }
+        setTimeout(fitAllTablesToViewport, 30);
       }
     };
 
@@ -3517,6 +3793,10 @@
 
     connection.on("DiningContentUpdated", () => loadScreenContent());
     connection.on("DiningConfigUpdated", () => loadScreenContent());
+    connection.on("ScreenConfigUpdated", () => {
+      lastRenderedDiningDataJson = '';
+      loadScreenContent();
+    });
     connection.on("ConferenceScreensReload", () => loadScreenContent());
     connection.on("PlaylistUpdated", () => loadScreenContent());
     connection.on("DeskUpdated", (data) => loadScreenContent());
@@ -3668,6 +3948,19 @@
 
         <button class="kiosk-action-btn" style="background:#059669; color:#fff;" onclick="unlockDesktopKioskMode()">🔓 Ekran Kilidini Aç (Masaüstü / Pencere Modu)</button>
         <button class="kiosk-action-btn" style="background:#0284c7; color:#fff;" onclick="relockDesktopKioskMode()">🔒 Ekranı Tekrar Kilitle (Tam Ekran Kiosk)</button>
+
+        <!-- Klavyesiz Dokunmatik Kenar Sığdırma (Overscan Düzeltici) -->
+        <div style="background:#1e293b; border:1px solid #334155; border-radius:10px; padding:10px; margin-top:8px; text-align:left;">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px; color:#7dd3fc; font-weight:800; margin-bottom:6px;">
+            <span>📐 Kenar Kesilmesini Düzelt (Bu Ekran)</span>
+            <span id="kioskSafePadLabel" style="color:#fbbf24;">Sol/Sağ: 0px</span>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="kiosk-action-btn" style="flex:1; margin:0; padding:8px; background:#0f172a; color:#fff; border:1px solid #38bdf8;" onclick="adjustLocalSafeMargin('x', 8)">Sol/Sağ Daralt (+)</button>
+            <button type="button" class="kiosk-action-btn" style="flex:1; margin:0; padding:8px; background:#0f172a; color:#cbd5e1; border:1px solid #475569;" onclick="adjustLocalSafeMargin('x', -8)">Genişlet (-)</button>
+            <button type="button" class="kiosk-action-btn" style="width:auto; margin:0; padding:8px 10px; background:#334155; color:#fff;" onclick="resetLocalSafeMargin()">Sıfırla</button>
+          </div>
+        </div>
         <button class="kiosk-action-btn" style="background:#1e293b; color:#38bdf8; border:1px solid #38bdf8;" onclick="location.reload()">🔄 Ekranı Yeniden Yükle</button>
         <button class="kiosk-action-btn" style="background:#1e293b; color:#10b981; border:1px solid #10b981;" onclick="switchEmergencyDevicePrompt()">🆘 Acil Durum Sabit Ekran Kodu Seç</button>
         <button class="kiosk-action-btn" style="background:#1e293b; color:#fbbf24; border:1px solid #fbbf24;" onclick="openAdminPanelFromKiosk()">⚙️ Yönetim Paneline Git</button>

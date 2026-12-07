@@ -207,6 +207,20 @@ public class MediaCenterController : ControllerBase
             // Tüm ekranlara canlı SignalR paketi
             await _hub.Clients.All.SendAsync("EmergencyOverride", overridePayload);
         }
+        else if (request.Target.StartsWith("GROUP:", StringComparison.OrdinalIgnoreCase))
+        {
+            var grpName = request.Target.Substring(6).Trim();
+            var grpScreens = await _db.Screens.Where(s => s.GroupName == grpName).ToListAsync();
+            foreach (var s in grpScreens)
+            {
+                s.ActiveOverrideJson = payloadJson;
+            }
+            await _db.SaveChangesAsync();
+            foreach (var s in grpScreens)
+            {
+                await _hub.Clients.Group($"device_{s.DeviceCode}").SendAsync("EmergencyOverride", overridePayload);
+            }
+        }
         else
         {
             var screen = await _db.Screens.FirstOrDefaultAsync(s => s.DeviceCode == request.Target);
@@ -242,6 +256,20 @@ public class MediaCenterController : ControllerBase
             }
             await _db.SaveChangesAsync();
             await _hub.Clients.All.SendAsync("CancelOverride");
+        }
+        else if (request.Target.StartsWith("GROUP:", StringComparison.OrdinalIgnoreCase))
+        {
+            var grpName = request.Target.Substring(6).Trim();
+            var grpScreens = await _db.Screens.Where(s => s.GroupName == grpName).ToListAsync();
+            foreach (var s in grpScreens)
+            {
+                s.ActiveOverrideJson = null;
+            }
+            await _db.SaveChangesAsync();
+            foreach (var s in grpScreens)
+            {
+                await _hub.Clients.Group($"device_{s.DeviceCode}").SendAsync("CancelOverride");
+            }
         }
         else
         {

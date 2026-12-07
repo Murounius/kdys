@@ -34,15 +34,172 @@ function refreshLiveStreamPage() {
     }
   }
 
-  const sel = document.getElementById('liveTargetScreen');
-  if (sel && AppState.screens && AppState.screens.length > 0) {
-    const cur = sel.value;
-    sel.innerHTML = '<option value="ALL">Tüm Ekranlar</option>' +
-      AppState.screens.map(s => `<option value="${escapeHtml(s.deviceCode)}">${escapeHtml(s.name)} (${escapeHtml(s.deviceCode)})</option>`).join('');
-    if (cur) sel.value = cur;
-  }
-
+  renderLiveTargetsBox();
+  renderLiveActiveScreensList();
+  onLiveModeChange();
   renderYoutubeQuickList();
+}
+
+// ============================================================================
+// HEDEF EKRAN SEÇİMİ (Çoklu Ekran + Grup)
+// ============================================================================
+function getLiveCapableScreens() {
+  return (AppState.screens || []).filter(s => typeof isConferenceScreenObj === 'function' ? !isConferenceScreenObj(s) : true);
+}
+
+function renderLiveTargetsBox() {
+  const box = document.getElementById('liveTargetsBox');
+  if (!box) return;
+  const prevChecked = new Set(Array.from(box.querySelectorAll('input.live-target-chk:checked')).map(el => el.value));
+  const screens = getLiveCapableScreens();
+  if (screens.length === 0) {
+    box.innerHTML = '<div class="card-sub" style="font-size:12px;">Henüz kayıtlı yayın ekranı yok.</div>';
+    return;
+  }
+  const groups = Array.from(new Set(screens.map(s => (s.groupName || 'Genel').trim() || 'Genel'))).sort((a, b) => a.localeCompare(b, 'tr'));
+  const rowStyle = 'display:flex; align-items:center; gap:8px; padding:5px 8px; border-radius:6px; cursor:pointer; font-size:12.5px;';
+
+  const groupHtml = groups.map(g => {
+    const val = 'GROUP:' + g;
+    const cnt = screens.filter(s => ((s.groupName || 'Genel').trim() || 'Genel') === g).length;
+    return `<label style="${rowStyle} background:var(--bg-subtle);">
+      <input type="checkbox" class="live-target-chk" value="${escapeHtml(val)}" ${prevChecked.has(val) ? 'checked' : ''}>
+      <strong>Grup: ${escapeHtml(g)}</strong><span class="card-sub">(${cnt} ekran)</span>
+    </label>`;
+  }).join('');
+
+  const screenHtml = screens.map(s => {
+    const cfg = getDefaultScreenBehaviorProfile(s);
+    const liveTxt = cfg.liveEnabled ? `<span class="badge badge-success" style="margin-left:auto;">● ${escapeHtml(getLiveSummaryText(cfg))}</span>` : '';
+    return `<label style="${rowStyle}">
+      <input type="checkbox" class="live-target-chk" value="${escapeHtml(s.deviceCode)}" ${prevChecked.has(s.deviceCode) ? 'checked' : ''}>
+      <span class="nav-leaf-dot ${s.isOnline ? 'online' : ''}"></span>
+      <span>${escapeHtml(s.name || s.deviceCode)}</span>
+      <span class="card-sub">${escapeHtml(s.groupName || 'Genel')}</span>
+      ${liveTxt}
+    </label>`;
+  }).join('');
+
+  box.innerHTML = `
+    <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; padding:2px 4px;">Gruplar</div>
+    ${groupHtml}
+    <div style="font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; padding:6px 4px 2px;">Ekranlar</div>
+    ${screenHtml}
+  `;
+}
+
+function toggleAllLiveTargets(state) {
+  document.querySelectorAll('#liveTargetsBox input.live-target-chk').forEach(el => {
+    // "Tümünü Seç" yalnızca tekil ekranları işaretler (gruplar zaten ekranları kapsar)
+    if (state && el.value.startsWith('GROUP:')) return;
+    el.checked = !!state;
+  });
+}
+
+function getSelectedLiveTargetCodes() {
+  const screens = getLiveCapableScreens();
+  const codes = new Set();
+  document.querySelectorAll('#liveTargetsBox input.live-target-chk:checked').forEach(el => {
+    const v = el.value;
+    if (v.startsWith('GROUP:')) {
+      const g = v.slice(6);
+      screens.filter(s => ((s.groupName || 'Genel').trim() || 'Genel') === g).forEach(s => codes.add(s.deviceCode));
+    } else {
+      codes.add(v);
+    }
+  });
+  return Array.from(codes);
+}
+
+function getLiveShowModeSettings() {
+  const mode = document.getElementById('liveBroadcastMode')?.value === 'in_loop' ? 'in_loop' : 'fullscreen';
+  const dur = Math.max(10, parseInt(document.getElementById('liveSlideDuration')?.value, 10) || 60);
+  return { liveShowMode: mode, liveLoopDuration: dur };
+}
+
+async function afterLiveTargetsChanged() {
+  if (typeof loadScreensList === 'function') await loadScreensList();
+  renderLiveTargetsBox();
+  renderLiveActiveScreensList();
+  if (typeof renderSidebarDevicesTree === 'function') renderSidebarDevicesTree();
+}
+
+// Şu an canlı yayın gösteren ekranlar
+function renderLiveActiveScreensList() {
+  const box = document.getElementById('liveActiveScreensList');
+  if (!box) return;
+  const list = getLiveCapableScreens()
+    .map(s => ({ s, cfg: getDefaultScreenBehaviorProfile(s) }))
+    .filter(x => x.cfg.liveEnabled);
+  if (list.length === 0) {
+    box.innerHTML = '<div class="card-sub" style="font-size:12px;">Şu an hiçbir ekranda canlı yayın açık değil.</div>';
+    return;
+  }
+  box.innerHTML = list.map(({ s, cfg }) => {
+    const srcTxt = cfg.liveSourceType === 'channel'
+      ? `Stüdyo kanalı: <strong>${escapeHtml(cfg.liveStreamChannel || 'canli-1')}</strong>`
+      : `<span style="word-break:break-all;">${escapeHtml(cfg.liveStreamYoutubeUrl || '')}</span>`;
+    return `
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border:1px solid var(--border); border-radius:7px;">
+        <div style="min-width:0;">
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="nav-leaf-dot ${s.isOnline ? 'online' : ''}"></span>
+            <strong style="font-size:12.5px;">${escapeHtml(s.name || s.deviceCode)}</strong>
+            <span class="badge">${cfg.liveShowMode === 'in_loop' ? 'Döngüde' : 'Tam Ekran'}</span>
+          </div>
+          <div class="card-sub" style="font-size:11.5px;">${escapeHtml(cfg.liveTitle || 'Canlı Yayın')} • ${srcTxt}</div>
+        </div>
+        <div style="display:flex; gap:5px; flex-shrink:0;">
+          <button class="btn btn-secondary btn-sm" onclick="openDeviceBehaviorPage('${escapeHtml(s.deviceCode)}')">Ayarla</button>
+          <button class="btn btn-danger btn-sm" onclick="stopLiveOnScreen('${escapeHtml(s.deviceCode)}')">Durdur</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function stopLiveOnScreen(code) {
+  const r = await patchScreenProfiles([code], { liveEnabled: false });
+  showToast(r.ok > 0 ? 'Ekrandaki canlı yayın durduruldu.' : 'Yayın durdurulamadı.', r.ok > 0 ? 'info' : 'error');
+  await afterLiveTargetsChanged();
+}
+
+async function stopLiveOnSelectedTargets() {
+  const codes = getSelectedLiveTargetCodes();
+  if (codes.length === 0) {
+    showToast('Lütfen yayını durdurulacak ekranları seçin.', 'error');
+    return;
+  }
+  const r = await patchScreenProfiles(codes, { liveEnabled: false });
+  showToast(`${r.ok} ekranda canlı yayın durduruldu.`, 'info');
+  await afterLiveTargetsChanged();
+}
+
+async function publishYoutubeLinkToTargets() {
+  const url = (document.getElementById('youtubeQuickUrl').value || '').trim();
+  if (!/^https?:\/\//i.test(url)) {
+    showToast('Lütfen geçerli bir canlı yayın linki yapıştırın.', 'error');
+    return;
+  }
+  if (url.includes('youtube.com') && typeof extractYoutubeVideoId === 'function' && !extractYoutubeVideoId(url)) {
+    showToast('Bu YouTube linkinde video kimliği bulunamadı (watch?v=... veya /live/... linki kullanın).', 'error');
+    return;
+  }
+  const codes = getSelectedLiveTargetCodes();
+  if (codes.length === 0) {
+    showToast('Lütfen yayının gösterileceği ekranları seçin.', 'error');
+    return;
+  }
+  const title = (document.getElementById('liveChannelTitle').value || 'Canlı Yayın').trim();
+  const r = await patchScreenProfiles(codes, {
+    liveEnabled: true,
+    liveSourceType: 'youtube',
+    liveStreamYoutubeUrl: url,
+    liveTitle: title,
+    ...getLiveShowModeSettings()
+  });
+  showToast(`Canlı yayın ${r.ok} ekranda başlatıldı${r.fail ? ` (${r.fail} ekranda hata)` : ''}.`, r.ok > 0 ? 'success' : 'error');
+  await afterLiveTargetsChanged();
 }
 
 function renderYoutubeQuickList() {
@@ -73,9 +230,9 @@ function renderYoutubeQuickList() {
 }
 
 function onLiveModeChange() {
-  const mode = document.getElementById('liveBroadcastMode').value;
-  document.getElementById('liveTargetScreenGroup').style.display = mode === 'fullscreen' ? 'block' : 'none';
-  document.getElementById('liveSlideDurationGroup').style.display = mode === 'slide' ? 'block' : 'none';
+  const mode = document.getElementById('liveBroadcastMode')?.value;
+  const durGrp = document.getElementById('liveSlideDurationGroup');
+  if (durGrp) durGrp.style.display = mode === 'in_loop' ? 'block' : 'none';
 }
 
 // 1. Bilgisayardan Ekran / Pencere Kaynağı Seç
@@ -393,6 +550,11 @@ function updateLiveMetricsText() {
 
 // 5. Canlı Yayını Başlatma ve Durdurma
 async function startLiveBroadcast() {
+  const targetCodes = getSelectedLiveTargetCodes();
+  if (targetCodes.length === 0) {
+    showToast('Lütfen yayının gösterileceği ekranları seçin.', 'error');
+    return;
+  }
   if (!LiveCapture.stream) {
     await pickScreenCaptureSource();
     if (!LiveCapture.stream) return;
@@ -400,9 +562,12 @@ async function startLiveBroadcast() {
 
   const streamId = (document.getElementById('liveChannelId').value || 'canli-1').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'canli-1';
   const title = (document.getElementById('liveChannelTitle').value || 'Canlı Yayın').trim();
-  const mode = document.getElementById('liveBroadcastMode').value;
-  const target = mode === 'fullscreen' ? document.getElementById('liveTargetScreen').value : 'SLIDE_ONLY';
+  const showSettings = getLiveShowModeSettings();
+  // Sunucuya genel tam ekran komutu gönderilmez; her seçili ekran kendi profilinden bu kanalı açar
+  const target = 'SLIDE_ONLY';
+  const mode = 'slide';
   LiveCapture.activeStreamId = streamId;
+  LiveCapture.activeTargets = targetCodes;
 
   LiveCapture.isBroadcasting = true;
   LiveCapture.sentFrames = 0;
@@ -430,31 +595,15 @@ async function startLiveBroadcast() {
     return;
   }
 
-  if (mode === 'slide') {
-    const dur = Math.max(5, parseInt(document.getElementById('liveSlideDuration').value, 10) || 30);
-    const existing = AppState.slides.find(s => s.type === 'livestream' && s.streamId === streamId);
-    if (!existing) {
-      AppState.slides.push({
-        id: 'sl_live_' + Date.now(),
-        title,
-        type: 'livestream',
-        url: '',
-        html: '',
-        streamId,
-        durationSeconds: dur,
-        isActive: true,
-        scheduleMode: 'always',
-        startDate: '',
-        endDate: ''
-      });
-    } else {
-      existing.durationSeconds = dur;
-      existing.isActive = true;
-    }
-    renderSlidesList();
-    renderYoutubeQuickList();
-    await pushFullDiningConfig(true);
-  }
+  // Seçili ekranların profiline bu kanalı işle (her ekran bağımsız olarak açar)
+  const patchRes = await patchScreenProfiles(targetCodes, {
+    liveEnabled: true,
+    liveSourceType: 'channel',
+    liveStreamChannel: streamId,
+    liveTitle: title,
+    ...showSettings
+  });
+  await afterLiveTargetsChanged();
 
   document.getElementById('btnStartLiveBroadcast').style.display = 'none';
   document.getElementById('btnStopLiveBroadcast').style.display = 'inline-flex';
@@ -477,9 +626,7 @@ async function startLiveBroadcast() {
   }, 150);
   pushFallbackJpegFrame(streamId);
 
-  showToast(mode === 'fullscreen'
-    ? 'Canlı yayın hedef ekranlarda tam ekran başlatıldı.'
-    : `Canlı yayın "${streamId}" kanalıyla slayt döngüsünde aktif.`, 'success');
+  showToast(`Canlı yayın "${streamId}" kanalıyla ${patchRes.ok} ekranda başlatıldı.`, 'success');
 }
 
 async function pushFallbackJpegFrame(streamId) {
@@ -539,6 +686,17 @@ async function stopLiveBroadcast() {
   if (navBadge) navBadge.style.display = 'none';
   document.getElementById('liveStreamMetrics').textContent = 'Durum: Yayın durduruldu.';
   refreshOverviewStats();
+
+  // Bu kanalı gösteren ekranları normal akışlarına döndür
+  const channelScreens = getLiveCapableScreens().filter(s => {
+    const cfg = getDefaultScreenBehaviorProfile(s);
+    return cfg.liveEnabled && cfg.liveSourceType === 'channel' && (cfg.liveStreamChannel || 'canli-1') === streamId;
+  }).map(s => s.deviceCode);
+  if (channelScreens.length > 0) {
+    await patchScreenProfiles(channelScreens, { liveEnabled: false });
+  }
+  LiveCapture.activeTargets = [];
+  await afterLiveTargetsChanged();
   showToast('Canlı ekran yayını durduruldu.', 'info');
 }
 

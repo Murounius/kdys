@@ -17,6 +17,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -119,14 +120,22 @@ public class MainActivity extends Activity {
         ws.setDomStorageEnabled(true);
         ws.setDatabaseEnabled(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
-        ws.setCacheMode(WebSettings.LOAD_DEFAULT);
+        ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
         ws.setUseWideViewPort(true);
         ws.setLoadWithOverviewMode(true);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-        ws.setUserAgentString("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36");
+        ws.setUserAgentString("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
 
+        webView.clearCache(true);
         webView.setBackgroundColor(Color.parseColor("#14181E"));
-        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                mainHandler.post(() -> {
+                    try { request.grant(request.getResources()); } catch (Exception ignored) {}
+                });
+            }
+        });
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
@@ -170,7 +179,7 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
 
-        // Engelsiz YouTube Tam Ekran Katmanı (m.youtube.com/watch?v=...)
+        // Engelsiz YouTube Tam Ekran Katmanı (Arka planda kesintisiz akar, slayt değişince baştan başlamaz)
         youtubeOverlayWebView = new WebView(this);
         WebSettings yws = youtubeOverlayWebView.getSettings();
         yws.setJavaScriptEnabled(true);
@@ -178,7 +187,8 @@ public class MainActivity extends Activity {
         yws.setMediaPlaybackRequiresUserGesture(false);
         yws.setUseWideViewPort(true);
         yws.setLoadWithOverviewMode(true);
-        yws.setUserAgentString("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36");
+        yws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        yws.setUserAgentString("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
         youtubeOverlayWebView.setBackgroundColor(Color.BLACK);
         youtubeOverlayWebView.setWebChromeClient(new WebChromeClient());
         youtubeOverlayWebView.setWebViewClient(new WebViewClient() {
@@ -186,10 +196,11 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 view.evaluateJavascript(
                     "(function(){" +
+                    "if(window.__kdysTvYt)return;window.__kdysTvYt=true;" +
                     "var st=document.createElement('style');" +
-                    "st.innerHTML='html,body{overflow:hidden!important;background:#000!important;}ytd-masthead,#masthead-container,#secondary,#below,#comments,ytd-mini-guide-renderer{display:none!important;}#movie_player,.html5-video-player{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:9999!important;background:#000!important;}video{width:100vw!important;height:100vh!important;object-fit:contain!important;}';" +
+                    "st.innerHTML='html,body{overflow:hidden!important;background:#000!important;}ytd-masthead,#masthead-container,#secondary,#below,#comments,#chat,ytd-mini-guide-renderer,ytd-popup-container{display:none!important;}#movie_player,.html5-video-player{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:9999!important;background:#000!important;}video{width:100vw!important;height:100vh!important;object-fit:contain!important;}';" +
                     "document.head.appendChild(st);" +
-                    "setInterval(function(){var v=document.querySelector('video');if(v){v.muted=true;if(v.paused)v.play().catch(function(){});}},800);" +
+                    "setInterval(function(){var v=document.querySelector('video');if(v){if(window.__kdysTvMuted){v.muted=true;}else{v.muted=false;v.volume=1;}if(v.paused)v.play().catch(function(){v.muted=true;v.play().catch(function(){});});}var sk=document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern');if(sk)sk.click();},1200);" +
                     "})();", null);
             }
         });
@@ -206,16 +217,23 @@ public class MainActivity extends Activity {
         triggerAutoDiscoveryAndLoad(false);
     }
 
+    private String currentYoutubeVideoId = "";
+
     private void showNativeYoutubeOverlay(String videoId) {
         if (youtubeOverlayWebView == null) return;
         youtubeOverlayWebView.setVisibility(View.VISIBLE);
         youtubeOverlayWebView.bringToFront();
+        if (videoId.equals(currentYoutubeVideoId)) {
+            youtubeOverlayWebView.evaluateJavascript("window.__kdysTvMuted=false;(function(){var v=document.querySelector('video');if(v){v.muted=false;v.volume=1;if(v.paused)v.play().catch(function(){});}})();", null);
+            return;
+        }
+        currentYoutubeVideoId = videoId;
         youtubeOverlayWebView.loadUrl("https://www.youtube.com/watch?v=" + videoId);
     }
 
     private void hideNativeYoutubeOverlay() {
         if (youtubeOverlayWebView == null) return;
-        youtubeOverlayWebView.loadUrl("about:blank");
+        youtubeOverlayWebView.evaluateJavascript("window.__kdysTvMuted=true;(function(){var v=document.querySelector('video');if(v){v.muted=true;}})();", null);
         youtubeOverlayWebView.setVisibility(View.GONE);
     }
 

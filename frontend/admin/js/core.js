@@ -13,18 +13,20 @@ const AppState = {
 };
 
 const PAGE_TITLES = {
-  'page-overview': 'Özet',
-  'page-menu': 'Yemek Menüsü',
+  'page-overview': 'Özet Panosu',
+  'page-screens': 'Tüm Cihazlar ve Eşleştirme',
+  'page-device-groups': 'Ekran Grupları ve Toplu Aktarım',
+  'page-device-detail': 'Ekran Davranışı ve Ayarları',
+  'page-slides': 'Slayt ve Yayın Akışı',
   'page-seminars': 'Seminer Programları',
-  'page-slides': 'Slayt Takvimi',
-  'page-dining-settings': 'Yemekhane Ekran Görünümü',
-  'page-livestream': 'Canlı Ekran Yayını',
-  'page-studio': 'Görsel Düzenleyici',
+  'page-menu': 'Yemek Menüsü',
+  'page-livestream': 'Canlı Yayın Stüdyosu',
+  'page-studio': 'Görsel Tasarım Stüdyosu',
   'page-media': 'Medya Arşivi',
-  'page-conference': 'Konferans Salonu',
-  'page-screens': 'Ekranlar ve MAC Eşleştirme',
-  'page-preview': 'Canlı Önizleme',
-  'page-settings': 'Ayarlar ve Hesap'
+  'page-conference': 'Konferans Salonları',
+  'page-preview': 'Çoklu Canlı İzleme',
+  'page-dining-settings': 'Kurum Başlığı ve Genel Görünüm',
+  'page-settings': 'Sistem ve Hesap Ayarları'
 };
 
 // ============================================================================
@@ -79,19 +81,36 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-function buildTargetScreenOptionsHtml(selectedVal) {
+function buildTargetScreenOptionsHtml(selectedVal, opts = {}) {
   const sel = String(selectedVal || 'ALL');
-  const opts = [
-    `<option value="ALL" ${sel === 'ALL' ? 'selected' : ''}>Tüm Yayın Ekranları</option>`,
-    `<option value="GENERAL_ONLY" ${sel === 'GENERAL_ONLY' ? 'selected' : ''}>Yalnızca Genel / Seminer Ekranları (Yemeksiz)</option>`,
-    `<option value="DINING_ONLY" ${sel === 'DINING_ONLY' ? 'selected' : ''}>Yalnızca Yemekhane Ekranı</option>`
+  const options = [
+    `<option value="ALL" ${sel === 'ALL' ? 'selected' : ''}>Tüm Yayın Ekranları</option>`
   ];
+  if (!opts.forOverride) {
+    options.push(`<option value="GENERAL_ONLY" ${sel === 'GENERAL_ONLY' ? 'selected' : ''}>Yalnızca Genel / Seminer Ekranları</option>`);
+    options.push(`<option value="DINING_ONLY" ${sel === 'DINING_ONLY' ? 'selected' : ''}>Yalnızca Yemekhane Ekranları</option>`);
+  }
+
+  // Ekran Grupları (GROUP:<GrupAdı>)
+  const groupSet = new Set();
   (AppState.screens || []).forEach(sc => {
     const t = String(sc.type || '').toLowerCase();
-    if (t === 'conferencedesk' || t === 'conferencelectern') return;
-    opts.push(`<option value="${escapeHtml(sc.deviceCode)}" ${sel === sc.deviceCode ? 'selected' : ''}>Sadece: ${escapeHtml(sc.name)} (${escapeHtml(sc.deviceCode)})</option>`);
+    if (!opts.forOverride && (t === 'conferencedesk' || t === 'conferencelectern')) return;
+    const g = (sc.groupName || '').trim();
+    if (g) groupSet.add(g);
   });
-  return opts.join('');
+  Array.from(groupSet).sort((a, b) => a.localeCompare(b, 'tr')).forEach(g => {
+    const val = `GROUP:${g}`;
+    options.push(`<option value="${escapeHtml(val)}" ${sel === val ? 'selected' : ''}>Grup: ${escapeHtml(g)}</option>`);
+  });
+
+  // Tekil Ekranlar
+  (AppState.screens || []).forEach(sc => {
+    const t = String(sc.type || '').toLowerCase();
+    if (!opts.forOverride && (t === 'conferencedesk' || t === 'conferencelectern')) return;
+    options.push(`<option value="${escapeHtml(sc.deviceCode)}" ${sel === sc.deviceCode ? 'selected' : ''}>Ekran: ${escapeHtml(sc.name)} (${escapeHtml(sc.deviceCode)})</option>`);
+  });
+  return options.join('');
 }
 
 // ============================================================================
@@ -204,6 +223,7 @@ function navigateTo(pageId, btnEl) {
   if (titleEl) titleEl.textContent = PAGE_TITLES[pageId] || 'Yönetim Paneli';
 
   // Sayfaya özel yenileme
+  if (typeof renderSidebarDevicesTree === 'function') renderSidebarDevicesTree();
   if (pageId === 'page-overview') refreshOverviewStats();
   if (pageId === 'page-menu') { renderCalendar(); loadPlannedWeeks(); }
   if (pageId === 'page-seminars' && typeof renderSeminarProgramsList === 'function') renderSeminarProgramsList();
@@ -211,6 +231,7 @@ function navigateTo(pageId, btnEl) {
   if (pageId === 'page-media') loadMediaCenterFiles();
   if (pageId === 'page-conference') loadConferenceData();
   if (pageId === 'page-screens') { loadScreensList(); loadPendingDevices(); }
+  if (pageId === 'page-device-groups' && typeof renderDeviceGroupsPage === 'function') renderDeviceGroupsPage();
   if (pageId === 'page-preview') renderPreviewCards();
   if (pageId === 'page-studio' && typeof renderStudioCanvas === 'function') renderStudioCanvas();
   if (pageId === 'page-livestream' && typeof refreshLiveStreamPage === 'function') refreshLiveStreamPage();
@@ -301,9 +322,11 @@ function onAuthenticated() {
 
   // Rol bazlı sade menü
   if (u.role === 'DiningOperator') {
-    document.getElementById('navGroupConference').style.display = 'none';
+    const cg = document.getElementById('navGroupConference');
+    if (cg) cg.style.display = 'none';
   } else if (u.role === 'ConferenceOperator') {
-    document.getElementById('navGroupDining').style.display = 'none';
+    const ig = document.getElementById('navGroupContent');
+    if (ig) ig.style.display = 'none';
   }
 
   // Başlangıç verilerini yükle

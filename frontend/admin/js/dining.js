@@ -346,20 +346,25 @@ async function saveSingleMealApi(mealType) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   });
-  return res.ok;
+  let msg = '';
+  try {
+    const data = await res.json();
+    msg = data?.message || '';
+  } catch (e) {}
+  return { ok: res.ok, status: res.status, message: msg };
 }
 
 async function saveActiveMeal() {
   captureCurrentMealSlotsToMemory();
   try {
-    const ok = await saveSingleMealApi(activeMealTab);
-    if (ok) {
+    const r = await saveSingleMealApi(activeMealTab);
+    if (r.ok) {
       showToast('Öğün kaydedildi ve ekranlara gönderildi.', 'success');
       await renderCalendar();
       await loadPlannedWeeks();
       await loadWeeklySummaryTable(selectedMenuDate);
     } else {
-      showToast('Kaydetme sırasında hata oluştu.', 'error');
+      showToast(r.message || `Kaydetme başarısız (HTTP ${r.status}).`, 'error');
     }
   } catch (e) {
     showToast('Sunucuya bağlanılamadı.', 'error');
@@ -369,10 +374,20 @@ async function saveActiveMeal() {
 async function saveAllDayMeals() {
   captureCurrentMealSlotsToMemory();
   try {
-    await saveSingleMealApi('Breakfast');
-    await saveSingleMealApi('Lunch');
-    await saveSingleMealApi('Dinner');
-    showToast('Günün tüm öğünleri kaydedildi.', 'success');
+    const r1 = await saveSingleMealApi('Breakfast');
+    const r2 = await saveSingleMealApi('Lunch');
+    const r3 = await saveSingleMealApi('Dinner');
+    const failed = [
+      !r1.ok ? `Kahvaltı (${r1.message || r1.status})` : null,
+      !r2.ok ? `Öğle (${r2.message || r2.status})` : null,
+      !r3.ok ? `Akşam (${r3.message || r3.status})` : null
+    ].filter(Boolean);
+
+    if (failed.length === 0) {
+      showToast('Günün tüm öğünleri kaydedildi.', 'success');
+    } else {
+      showToast('Kaydedilemeyen öğün: ' + failed.join(', '), 'error');
+    }
     await renderCalendar();
     await loadPlannedWeeks();
     await loadWeeklySummaryTable(selectedMenuDate);
@@ -497,8 +512,9 @@ async function processMenuImageFile(file, apiKey) {
     return;
   }
 
-  const promptText = `Bu haftalık yemek menüsü görselini oku. Sadece saf JSON dizisi döndür (markdown veya açıklama yok).
+  const promptText = `Bu haftalık yemek menüsü görselini eksiksiz oku. Sadece saf JSON dizisi döndür (markdown veya açıklama yok).
 Format: [{"dayName":"Pazartesi","dateStr":"YYYY-MM-DD","breakfast":["..."],"lunch":["..."],"dinner":["..."]}]
+ÖNEMLİ: Pazartesi'den Pazar'a kadar TÜM 7 GÜNÜ ve özellikle son sütun/satırdaki PAZAR AKŞAM yemeğini kesinlikle atlamadan oku.
 Türkçe karakterleri (ç,ğ,ı,İ,ö,ş,ü) eksiksiz ve doğru yaz. Tarih okunabiliyorsa YYYY-MM-DD yaz, yoksa boş bırak.`;
 
   // 1. Kullanıcının API anahtarında gerçekten aktif olan modelleri ListModels ile otomatik keşfet
@@ -636,11 +652,11 @@ function renderAiReviewTable() {
       </thead>
       <tbody>
         ${aiParsedWeekRows.map((r, idx) => `
-          <tr>
+          <tr data-ai-row="${idx}">
             <td><strong>${escapeHtml(r.dayName)}</strong><div class="card-sub">${escapeHtml(r.isoDate)}</div></td>
-            <td><textarea class="textarea" rows="2" onchange="aiParsedWeekRows[${idx}].breakfast=this.value.split(',').map(s=>normalizeTurkishDishName(s.trim())).filter(Boolean)">${escapeHtml(r.breakfast.join(', '))}</textarea></td>
-            <td><textarea class="textarea" rows="2" onchange="aiParsedWeekRows[${idx}].lunch=this.value.split(',').map(s=>normalizeTurkishDishName(s.trim())).filter(Boolean)">${escapeHtml(r.lunch.join(', '))}</textarea></td>
-            <td><textarea class="textarea" rows="2" onchange="aiParsedWeekRows[${idx}].dinner=this.value.split(',').map(s=>normalizeTurkishDishName(s.trim())).filter(Boolean)">${escapeHtml(r.dinner.join(', '))}</textarea></td>
+            <td><textarea class="textarea ai-meal-b" rows="2" oninput="aiParsedWeekRows[${idx}].breakfast=this.value.split(',').map(s=>normalizeTurkishDishName(s.trim())).filter(Boolean)">${escapeHtml(r.breakfast.join(', '))}</textarea></td>
+            <td><textarea class="textarea ai-meal-l" rows="2" oninput="aiParsedWeekRows[${idx}].lunch=this.value.split(',').map(s=>normalizeTurkishDishName(s.trim())).filter(Boolean)">${escapeHtml(r.lunch.join(', '))}</textarea></td>
+            <td><textarea class="textarea ai-meal-d" rows="2" oninput="aiParsedWeekRows[${idx}].dinner=this.value.split(',').map(s=>normalizeTurkishDishName(s.trim())).filter(Boolean)">${escapeHtml(r.dinner.join(', '))}</textarea></td>
           </tr>
         `).join('')}
       </tbody>
@@ -649,6 +665,16 @@ function renderAiReviewTable() {
 }
 
 async function saveAiWeeklyMenuToSystem() {
+  // Kaydetmeden önce DOM'daki tüm kutuları (özellikle son satır Pazar akşamı) kesin senkronize et
+  document.querySelectorAll('#aiReviewTableContainer tr[data-ai-row]').forEach(tr => {
+    const idx = parseInt(tr.getAttribute('data-ai-row'), 10);
+    if (!aiParsedWeekRows[idx]) return;
+    const parseVal = (sel) => (tr.querySelector(sel)?.value || '').split(/,|\n/).map(s => normalizeTurkishDishName(s.trim())).filter(Boolean);
+    aiParsedWeekRows[idx].breakfast = parseVal('.ai-meal-b');
+    aiParsedWeekRows[idx].lunch = parseVal('.ai-meal-l');
+    aiParsedWeekRows[idx].dinner = parseVal('.ai-meal-d');
+  });
+
   const btn = document.getElementById('aiSaveWeekBtn');
   btn.disabled = true;
   btn.textContent = 'Kaydediliyor...';
@@ -710,6 +736,13 @@ async function loadDiningConfig() {
     if (document.getElementById('cfgSlideInterval')) document.getElementById('cfgSlideInterval').value = cfg.sideZoneSlideIntervalSeconds || 15;
     if (document.getElementById('slidesWeeklyDurationInp')) document.getElementById('slidesWeeklyDurationInp').value = cfg.sideZoneSlideIntervalSeconds || 15;
     if (document.getElementById('cfgWeeklyFontSize')) document.getElementById('cfgWeeklyFontSize').value = cfg.weeklyTableFontSize || 15;
+    try {
+      const mObj = JSON.parse(cfg.mainZoneCustomMediaJson || '{}');
+      if (mObj && !Array.isArray(mObj) && mObj._safeMargin) {
+        if (document.getElementById('cfgSafePadX')) document.getElementById('cfgSafePadX').value = parseInt(mObj._safeMargin.padX, 10) || 0;
+        if (document.getElementById('cfgSafePadY')) document.getElementById('cfgSafePadY').value = parseInt(mObj._safeMargin.padY, 10) || 0;
+      }
+    } catch (e) {}
     if (document.getElementById('cfgShowWeeklySlide')) document.getElementById('cfgShowWeeklySlide').checked = cfg.showWeeklySummaryInSideZone !== false;
     if (document.getElementById('slidesWeeklyEnabledChk')) document.getElementById('slidesWeeklyEnabledChk').checked = cfg.showWeeklySummaryInSideZone !== false;
     if (document.getElementById('cfgShowTicker')) document.getElementById('cfgShowTicker').checked = cfg.showMarqueeTicker !== false;
@@ -796,7 +829,12 @@ async function pushFullDiningConfig(silent = false) {
     marqueeTickerText: document.getElementById('cfgTicker')?.value || 'Afiyet olsun.',
     sideZoneCustomMediaJson: JSON.stringify(AppState.slides || []),
     mainZoneDisplayMode: document.getElementById('cfgDisplayMode')?.value || 'fullscreen_slideshow',
-    mainZoneCustomMediaJson: '[]',
+    mainZoneCustomMediaJson: JSON.stringify({
+      _safeMargin: {
+        padX: Math.max(0, parseInt(document.getElementById('cfgSafePadX')?.value, 10) || 0),
+        padY: Math.max(0, parseInt(document.getElementById('cfgSafePadY')?.value, 10) || 0)
+      }
+    }),
     externalEmbedHtml: '',
     showExternalEmbed: false,
     externalEmbedSlideTitle: 'Web İçeriği',

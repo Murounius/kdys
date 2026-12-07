@@ -104,7 +104,10 @@ public class DiningController : ControllerBase
             .Where(m => datesToFetch.Contains(m.MenuDate))
             .ToDictionaryAsync(m => m.MenuDate);
 
-        var allDishes = await _db.Dishes.Where(d => d.IsActive).ToDictionaryAsync(d => d.Name.Trim().ToLower());
+        var allDishesList = await _db.Dishes.Where(d => d.IsActive).ToListAsync();
+        var allDishes = allDishesList
+            .GroupBy(d => (d.Name ?? "").Trim().ToLowerInvariant())
+            .ToDictionary(g => g.Key, g => g.First());
 
         var activeMenu = menus.GetValueOrDefault(activeDate);
         var next1Menu = menus.GetValueOrDefault(next1Date);
@@ -226,6 +229,16 @@ public class DiningController : ControllerBase
                 seminarProgramsJson = config.SeminarProgramsJson ?? "[]"
             },
             currentServerTime = nowTurkey.ToString("yyyy-MM-dd HH:mm:ss"),
+            screenProfile = screen == null ? null : new
+            {
+                id = screen.Id,
+                deviceCode = screen.DeviceCode,
+                name = screen.Name,
+                groupName = screen.GroupName,
+                type = screen.Type.ToString(),
+                orientation = screen.Orientation.ToString(),
+                currentConfigJson = screen.CurrentConfigJson
+            },
             activeMeal = activeMealPkg,
             nextMeals = new[] { next1MealPkg, next2MealPkg },
             weeklyMenus,
@@ -365,7 +378,7 @@ public class DiningController : ControllerBase
         }
 
         await _db.SaveChangesAsync();
-        await _hub.Clients.Group("group_Yemekhane").SendAsync("DiningContentUpdated");
+        await _hub.Clients.All.SendAsync("DiningContentUpdated");
 
         return Ok(new { success = true, copiedDays = copiedCount, targetMonday = dstMon.ToString("yyyy-MM-dd"), message = $"{copiedCount} günlük menü hedef haftaya kopyalandı." });
     }
@@ -387,7 +400,7 @@ public class DiningController : ControllerBase
         {
             _db.DailyMenus.RemoveRange(toDelete);
             await _db.SaveChangesAsync();
-            await _hub.Clients.Group("group_Yemekhane").SendAsync("DiningContentUpdated");
+            await _hub.Clients.All.SendAsync("DiningContentUpdated");
         }
         return Ok(new { success = true, deletedDays = toDelete.Count });
     }
@@ -405,7 +418,10 @@ public class DiningController : ControllerBase
 
         var menu = await _db.DailyMenus.FirstOrDefaultAsync(m => m.MenuDate == parsedDate);
         var config = await _db.DiningScreenConfigs.FirstOrDefaultAsync() ?? new DiningScreenConfig();
-        var allDishes = await _db.Dishes.Where(d => d.IsActive).ToDictionaryAsync(d => d.Name.Trim().ToLower());
+        var allDishesList = await _db.Dishes.Where(d => d.IsActive).ToListAsync();
+        var allDishes = allDishesList
+            .GroupBy(d => (d.Name ?? "").Trim().ToLowerInvariant())
+            .ToDictionary(g => g.Key, g => g.First());
 
         // For admin panel: if no menu exists or item list is empty, return empty list [] instead of fake dummy food
         var breakfastItems = (menu != null && !string.IsNullOrWhiteSpace(menu.BreakfastItemsJson) && menu.BreakfastItemsJson != "[]")
@@ -444,71 +460,96 @@ public class DiningController : ControllerBase
     [HttpPost("save-meal")]
     public async Task<IActionResult> SaveMeal([FromBody] SaveMealDto dto)
     {
-        var existing = await _db.DailyMenus.FirstOrDefaultAsync(m => m.MenuDate == dto.Date);
-        if (existing == null)
+        try
         {
-            existing = new DailyMenu
+            var existing = await _db.DailyMenus.FirstOrDefaultAsync(m => m.MenuDate == dto.Date);
+            if (existing == null)
             {
-                MenuDate = dto.Date,
-                IsPublished = true,
-                CreatedAt = DateTime.UtcNow
-            };
-            _db.DailyMenus.Add(existing);
-        }
-
-        // Yemekleri kütüphaneye otomatik kaydet
-        if (dto.Items != null)
-        {
-            foreach (var item in dto.Items)
-            {
-                if (!string.IsNullOrWhiteSpace(item.Name))
+                existing = new DailyMenu
                 {
-                    await AutoRegisterDish(item.Name, DishCategory.MainDish, item.ImageUrl, item.Calories, item.Allergens);
+                    MenuDate = dto.Date,
+                    IsPublished = true,
+                    CreatedAt = DateTime.UtcNow
+                };
+                _db.DailyMenus.Add(existing);
+            }
+
+            var json = JsonSerializer.Serialize(dto.Items ?? new List<MealItemDto>());
+
+            if (string.Equals(dto.MealType, "Breakfast", StringComparison.OrdinalIgnoreCase))
+            {
+                existing.BreakfastItemsJson = json;
+                existing.BreakfastCalories = dto.Calories;
+                if (!string.IsNullOrWhiteSpace(dto.ServiceHours)) existing.BreakfastServiceHours = dto.ServiceHours.Trim();
+            }
+            else if (string.Equals(dto.MealType, "Dinner", StringComparison.OrdinalIgnoreCase))
+            {
+                existing.DinnerItemsJson = json;
+                existing.DinnerCalories = dto.Calories;
+                if (!string.IsNullOrWhiteSpace(dto.ServiceHours)) existing.DinnerServiceHours = dto.ServiceHours.Trim();
+            }
+            else
+            {
+                // Lunch
+                existing.LunchItemsJson = json;
+                existing.TotalCalories = dto.Calories;
+                if (!string.IsNullOrWhiteSpace(dto.ServiceHours)) existing.LunchServiceHours = dto.ServiceHours.Trim();
+
+                // Geriye dönük uyumluluk için ilk 5 öğeyi Soup, MainDish vb. alanlara yaz (kolon sınırını aşmadan)
+                if (dto.Items != null && dto.Items.Count > 0)
+                {
+                    static string Cut(string? s, int max) => string.IsNullOrWhiteSpace(s) ? string.Empty : (s.Length > max ? s[..max] : s);
+                    existing.Soup = Cut(dto.Items.ElementAtOrDefault(0)?.Name, 100);
+                    existing.MainDish = Cut(dto.Items.ElementAtOrDefault(1)?.Name, 150);
+                    existing.SideDish = Cut(dto.Items.ElementAtOrDefault(2)?.Name, 100);
+                    existing.DessertOrFruit = Cut(dto.Items.ElementAtOrDefault(3)?.Name, 100);
+                    existing.ExtraItem = Cut(dto.Items.ElementAtOrDefault(4)?.Name, 100);
                 }
             }
-        }
 
-        var json = JsonSerializer.Serialize(dto.Items ?? new List<MealItemDto>());
-
-        if (string.Equals(dto.MealType, "Breakfast", StringComparison.OrdinalIgnoreCase))
-        {
-            existing.BreakfastItemsJson = json;
-            existing.BreakfastCalories = dto.Calories;
-            if (!string.IsNullOrWhiteSpace(dto.ServiceHours)) existing.BreakfastServiceHours = dto.ServiceHours.Trim();
-        }
-        else if (string.Equals(dto.MealType, "Dinner", StringComparison.OrdinalIgnoreCase))
-        {
-            existing.DinnerItemsJson = json;
-            existing.DinnerCalories = dto.Calories;
-            if (!string.IsNullOrWhiteSpace(dto.ServiceHours)) existing.DinnerServiceHours = dto.ServiceHours.Trim();
-        }
-        else
-        {
-            // Lunch
-            existing.LunchItemsJson = json;
-            existing.TotalCalories = dto.Calories;
-            if (!string.IsNullOrWhiteSpace(dto.ServiceHours)) existing.LunchServiceHours = dto.ServiceHours.Trim();
-
-            // Geriye dönük uyumluluk için ilk 5 öğeyi Soup, MainDish vb. alanlara yaz
-            if (dto.Items != null && dto.Items.Count > 0)
+            if (!string.IsNullOrWhiteSpace(dto.DietaryNote))
             {
-                existing.Soup = dto.Items.ElementAtOrDefault(0)?.Name ?? string.Empty;
-                existing.MainDish = dto.Items.ElementAtOrDefault(1)?.Name ?? string.Empty;
-                existing.SideDish = dto.Items.ElementAtOrDefault(2)?.Name ?? string.Empty;
-                existing.DessertOrFruit = dto.Items.ElementAtOrDefault(3)?.Name ?? string.Empty;
-                existing.ExtraItem = dto.Items.ElementAtOrDefault(4)?.Name ?? string.Empty;
+                existing.DietaryNote = dto.DietaryNote.Length > 200 ? dto.DietaryNote[..200] : dto.DietaryNote;
             }
-        }
 
-        if (!string.IsNullOrWhiteSpace(dto.DietaryNote))
+            // 1. Önce asıl menüyü kesin olarak kaydet (Dish kütüphanesi olası unique/duplicate hatası menüyü asla engellemez!)
+            await _db.SaveChangesAsync();
+
+            // 2. Yemek kütüphanesine eklemeyi izole try/catch içinde yap
+            if (dto.Items != null)
+            {
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var item in dto.Items)
+                {
+                    var clean = (item.Name ?? "").Trim();
+                    if (string.IsNullOrWhiteSpace(clean)) continue;
+                    if (clean.Length > 150) clean = clean[..150];
+                    if (!seen.Add(clean)) continue;
+                    try
+                    {
+                        await AutoRegisterDish(clean, DishCategory.MainDish, item.ImageUrl, item.Calories, item.Allergens);
+                        await _db.SaveChangesAsync();
+                    }
+                    catch
+                    {
+                        // Duplicate veya kütüphane hatası menü kaydını etkilemez; takipten çıkar
+                        foreach (var entry in _db.ChangeTracker.Entries<Dish>().Where(e => e.State == EntityState.Added).ToList())
+                        {
+                            entry.State = EntityState.Detached;
+                        }
+                    }
+                }
+            }
+
+            await _hub.Clients.All.SendAsync("DiningContentUpdated");
+
+            return Ok(new { success = true, message = $"{dto.MealType} menüsü başarıyla kaydedildi!" });
+        }
+        catch (Exception ex)
         {
-            existing.DietaryNote = dto.DietaryNote;
+            _logger.LogError(ex, "Öğün kaydedilemedi: {Date} {MealType}", dto.Date, dto.MealType);
+            return StatusCode(500, new { success = false, message = "Öğün kaydedilemedi: " + (ex.InnerException?.Message ?? ex.Message) });
         }
-
-        await _db.SaveChangesAsync();
-        await _hub.Clients.Group("group_Yemekhane").SendAsync("DiningContentUpdated");
-
-        return Ok(new { success = true, message = $"{dto.MealType} menüsü başarıyla kaydedildi!" });
     }
 
     /// <summary>
@@ -889,7 +930,10 @@ public class DiningController : ControllerBase
         if (string.IsNullOrWhiteSpace(dishName)) return;
 
         var cleanName = dishName.Trim();
-        var existing = await _db.Dishes.FirstOrDefaultAsync(d => d.Name.ToLower() == cleanName.ToLower());
+        if (cleanName.Length > 150) cleanName = cleanName[..150];
+        var lower = cleanName.ToLower();
+        var existing = _db.Dishes.Local.FirstOrDefault(d => string.Equals(d.Name, cleanName, StringComparison.OrdinalIgnoreCase))
+            ?? await _db.Dishes.FirstOrDefaultAsync(d => d.Name == cleanName || d.Name.ToLower() == lower);
         if (existing == null)
         {
             _db.Dishes.Add(new Dish

@@ -56,32 +56,46 @@
       <div class="nav-group">
         <div class="nav-group-label">Genel</div>
         <button class="nav-item active" data-page="page-overview" onclick="navigateTo('page-overview', this)">
-          <span class="nav-icon">▪</span> Özet
+          <span class="nav-icon">▪</span> Özet Panosu
         </button>
       </div>
 
-      <div class="nav-group" id="navGroupDining">
-        <div class="nav-group-label">Yemekhane</div>
-        <button class="nav-item" data-page="page-menu" onclick="navigateTo('page-menu', this)">
-          <span class="nav-icon">▪</span> Yemek Menüsü
+      <!-- CİHAZLAR AĞAÇ MENÜSÜ (Kayıtlı Ekranlar & Gruplar) -->
+      <div class="nav-group" id="navGroupDevices">
+        <button type="button" class="nav-tree-header" onclick="toggleDevicesNavTree()">
+          <span>Cihazlar ve Ekranlar</span>
+          <span id="navDevicesTreeArrow">▾</span>
+        </button>
+        <div id="navDevicesTreeBody">
+          <button class="nav-item" data-page="page-screens" onclick="navigateTo('page-screens', this)">
+            <span class="nav-icon">▪</span> Cihaz Listesi & MAC
+            <span class="nav-badge" id="navPendingBadge" style="display:none;">0</span>
+          </button>
+          <button class="nav-item" data-page="page-device-groups" onclick="navigateTo('page-device-groups', this)">
+            <span class="nav-icon">▪</span> Ekran Grupları
+          </button>
+          <div class="nav-tree-children" id="navDevicesTreeList">
+            <div style="font-size:11.5px; color:var(--text-muted); padding:4px 8px;">Ekranlar yükleniyor...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- İÇERİK VE YAYIN MODÜLLERİ -->
+      <div class="nav-group" id="navGroupContent">
+        <div class="nav-group-label">İçerik Modülleri</div>
+        <button class="nav-item" data-page="page-slides" onclick="navigateTo('page-slides', this)">
+          <span class="nav-icon">▪</span> Slayt ve Yayın Akışı
+          <span class="nav-badge" id="navSlideCount">0</span>
         </button>
         <button class="nav-item" data-page="page-seminars" onclick="navigateTo('page-seminars', this)">
           <span class="nav-icon">▪</span> Seminer Programları
           <span class="nav-badge" id="navSeminarCount" style="display:none;">0</span>
         </button>
-        <button class="nav-item" data-page="page-slides" onclick="navigateTo('page-slides', this)">
-          <span class="nav-icon">▪</span> Slayt Takvimi
-          <span class="nav-badge" id="navSlideCount">0</span>
+        <button class="nav-item" data-page="page-menu" onclick="navigateTo('page-menu', this)">
+          <span class="nav-icon">▪</span> Yemek Menüsü
         </button>
-        <button class="nav-item" data-page="page-dining-settings" onclick="navigateTo('page-dining-settings', this)">
-          <span class="nav-icon">▪</span> Ekran Görünümü
-        </button>
-      </div>
-
-      <div class="nav-group">
-        <div class="nav-group-label">Yayın Araçları</div>
         <button class="nav-item" data-page="page-livestream" onclick="navigateTo('page-livestream', this)">
-          <span class="nav-icon">▪</span> Canlı Ekran Yayını
+          <span class="nav-icon">▪</span> Canlı Yayın Stüdyosu
           <span class="nav-badge" id="navLiveBadge" style="display:none;">CANLI</span>
         </button>
         <button class="nav-item" data-page="page-studio" onclick="navigateTo('page-studio', this)">
@@ -93,23 +107,22 @@
       </div>
 
       <div class="nav-group" id="navGroupConference">
-        <div class="nav-group-label">Konferans Salonu</div>
+        <div class="nav-group-label">Konferans Salonları</div>
         <button class="nav-item" data-page="page-conference" onclick="navigateTo('page-conference', this)">
-          <span class="nav-icon">▪</span> Masa ve Kürsü
+          <span class="nav-icon">▪</span> Salon, Masa ve Kürsü
         </button>
       </div>
 
       <div class="nav-group" id="navGroupSystem">
-        <div class="nav-group-label">Sistem</div>
-        <button class="nav-item" data-page="page-screens" onclick="navigateTo('page-screens', this)">
-          <span class="nav-icon">▪</span> Ekranlar ve MAC
-          <span class="nav-badge" id="navPendingBadge" style="display:none;">0</span>
-        </button>
+        <div class="nav-group-label">Sistem ve İzleme</div>
         <button class="nav-item" data-page="page-preview" onclick="navigateTo('page-preview', this)">
-          <span class="nav-icon">▪</span> Canlı Önizleme
+          <span class="nav-icon">▪</span> Çoklu Canlı İzleme
+        </button>
+        <button class="nav-item" data-page="page-dining-settings" onclick="navigateTo('page-dining-settings', this)">
+          <span class="nav-icon">▪</span> Kurum Başlığı & Saatler
         </button>
         <button class="nav-item" data-page="page-settings" onclick="navigateTo('page-settings', this)">
-          <span class="nav-icon">▪</span> Ayarlar ve Hesap
+          <span class="nav-icon">▪</span> Sistem ve Hesap
         </button>
       </div>
     </nav>
@@ -459,8 +472,8 @@
       <section id="page-dining-settings" class="page-section">
         <div class="page-head">
           <div>
-            <h2>Yemekhane Ekran Görünümü</h2>
-            <p>Ekran yerleşim düzeni, kurum başlığı, kayan yazı ve öğün geçiş saatleri</p>
+            <h2>Kurum Başlığı ve Genel Görünüm</h2>
+            <p>Kurum adı, kurum logosu, varsayılan tablo ayarları ve yemek öğün geçiş saatleri</p>
           </div>
           <button class="btn btn-primary" onclick="saveDiningAppearance()">Ayarları Kaydet ve Yayınla</button>
         </div>
@@ -484,6 +497,16 @@
               <div class="field">
                 <label for="cfgWeeklyFontSize">Menü Tablo Yazı Boyutu (px)</label>
                 <input type="number" id="cfgWeeklyFontSize" class="input" value="15" min="11" max="24">
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="cfgSafePadX">Sol / Sağ Kenar Boşluğu (px)</label>
+                <input type="number" id="cfgSafePadX" class="input" value="0" min="0" max="120" title="TV veya tahta sol/sağ kenardan görüntüyü kırpıyorsa 30-45 arası girin">
+              </div>
+              <div class="field">
+                <label for="cfgSafePadY">Üst / Alt Kenar Boşluğu (px)</label>
+                <input type="number" id="cfgSafePadY" class="input" value="0" min="0" max="80">
               </div>
             </div>
             <div class="field">
@@ -603,50 +626,69 @@
           <div>
             <div class="card">
               <div class="card-title" style="margin-bottom:12px;">Yayın Hedefi ve Modu</div>
-              <div class="field">
-                <label for="liveChannelId">Yayın Kanal Kodu</label>
-                <input type="text" id="liveChannelId" class="input" value="canli-1" placeholder="canli-1">
+              <div class="grid-2">
+                <div class="field">
+                  <label for="liveChannelId">Yayın Kanal Kodu</label>
+                  <input type="text" id="liveChannelId" class="input" value="canli-1" placeholder="canli-1">
+                </div>
+                <div class="field">
+                  <label for="liveChannelTitle">Yayın Başlığı</label>
+                  <input type="text" id="liveChannelTitle" class="input" value="Canlı Yayın" placeholder="Örn: Konferans Canlı">
+                </div>
               </div>
               <div class="field">
-                <label for="liveChannelTitle">Yayın Başlığı</label>
-                <input type="text" id="liveChannelTitle" class="input" value="Canlı Yayın" placeholder="Örn: YouTube Canlı Yayın">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                  <label style="margin:0;">Hangi Ekranlarda Gösterilsin?</label>
+                  <div style="display:flex; gap:6px;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="toggleAllLiveTargets(true)">Tümünü Seç</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="toggleAllLiveTargets(false)">Temizle</button>
+                  </div>
+                </div>
+                <div id="liveTargetsBox" style="display:flex; flex-direction:column; gap:6px; max-height:240px; overflow-y:auto; border:1px solid var(--border); border-radius:8px; padding:8px;"></div>
               </div>
-              <div class="field">
-                <label for="liveBroadcastMode">Nasıl Yayınlansın?</label>
-                <select id="liveBroadcastMode" class="select" onchange="onLiveModeChange()">
-                  <option value="slide">Slayt Döngüsü İçinde (Seçilen Slayt Süresince Tam Ekran)</option>
-                  <option value="fullscreen">Anında Tam Ekran (Diğer İçeriklerin Üzerine)</option>
-                </select>
-              </div>
-              <div class="field" id="liveTargetScreenGroup" style="display:none;">
-                <label for="liveTargetScreen">Hedef Ekran</label>
-                <select id="liveTargetScreen" class="select">
-                  <option value="ALL">Tüm Ekranlar</option>
-                  <option value="KDYS-DINE-01">Yemekhane Ana Ekranı (KDYS-DINE-01)</option>
-                </select>
-              </div>
-              <div class="field" id="liveSlideDurationGroup">
-                <label for="liveSlideDuration">Slayt Döngüsünde Kalma Süresi (saniye)</label>
-                <input type="number" id="liveSlideDuration" class="input" value="30" min="5" max="3600">
+              <div class="grid-2">
+                <div class="field">
+                  <label for="liveBroadcastMode">Gösterim Şekli</label>
+                  <select id="liveBroadcastMode" class="select" onchange="onLiveModeChange()">
+                    <option value="fullscreen">Tam Ekran Sürekli</option>
+                    <option value="in_loop">Döngü İçinde (Sırayla)</option>
+                  </select>
+                </div>
+                <div class="field" id="liveSlideDurationGroup" style="display:none;">
+                  <label for="liveSlideDuration">Döngüde Kalma Süresi (sn)</label>
+                  <input type="number" id="liveSlideDuration" class="input" value="60" min="10" max="3600">
+                </div>
               </div>
 
-              <div style="display:flex; flex-direction:column; gap:8px; margin-top:14px;">
-                <button class="btn btn-success btn-lg" id="btnStartLiveBroadcast" onclick="startLiveBroadcast()">Canlı Yayını Başlat</button>
+              <div style="display:flex; flex-direction:column; gap:8px; margin-top:6px;">
+                <button class="btn btn-success btn-lg" id="btnStartLiveBroadcast" onclick="startLiveBroadcast()">Ekran / Pencere Yayınını Seçili Ekranlarda Başlat</button>
                 <button class="btn btn-soft" onclick="addCurrentLiveChannelToSlides()">Bu Kanalı Slayt Takvimine Ekle</button>
               </div>
             </div>
 
             <div class="card">
               <div class="card-title" style="margin-bottom:8px;">YouTube / Harici Canlı Yayın Bağlantısı</div>
-              <p class="card-sub" style="margin-bottom:10px;">Doğrudan bir YouTube canlı yayın video linki (`watch?v=...`, `/live/...` veya `youtu.be/...`) yapıştırın. Kanal sahibi gömmeyi (embed) kapattıysa yukarıdaki <strong>Pencere / Ekran Seç</strong> yöntemini kullanabilirsiniz.</p>
+              <p class="card-sub" style="margin-bottom:10px;">Linki yapıştırın; yukarıda seçtiğiniz ekranlarda seçilen gösterim şeklinde açılır. Farklı ekranlara farklı yayın vermek için ekranları seçip her yayını ayrı ayrı başlatın.</p>
               <div class="field">
                 <input type="text" id="youtubeQuickUrl" class="input" placeholder="https://www.youtube.com/watch?v=... veya https://www.youtube.com/live/...">
               </div>
+              <button class="btn btn-success" style="width:100%; margin-bottom:8px;" onclick="publishYoutubeLinkToTargets()">Bu Linki Seçili Ekranlarda Yayınla</button>
               <div style="display:flex; gap:8px; margin-bottom:12px;">
                 <input type="number" id="youtubeQuickDur" class="input" value="45" min="10" max="3600" style="width:90px;" title="Saniye">
-                <button class="btn btn-secondary" style="flex:1;" onclick="addYoutubeLinkAsSlide()">YouTube Yayını Slayt Ekle</button>
+                <button class="btn btn-secondary" style="flex:1;" onclick="addYoutubeLinkAsSlide()">Slayt Takvimine Ekle (Tüm Ekranlar)</button>
               </div>
               <div id="youtubeSlidesQuickList" style="display:flex; flex-direction:column; gap:8px;"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">Şu An Canlı Yayın Gösteren Ekranlar</div>
+                  <div class="card-sub">Her ekranın yayınını tek tek durdurabilir veya ekran sayfasından değiştirebilirsiniz.</div>
+                </div>
+                <button class="btn btn-danger btn-sm" onclick="stopLiveOnSelectedTargets()">Seçili Ekranlarda Durdur</button>
+              </div>
+              <div id="liveActiveScreensList" style="display:flex; flex-direction:column; gap:6px;"></div>
             </div>
           </div>
         </div>
@@ -853,8 +895,9 @@
                 <tr>
                   <th>Cihaz Kodu</th>
                   <th>Ekran Adı</th>
+                  <th>Grup</th>
+                  <th>Aktif Davranış</th>
                   <th>MAC Adresi</th>
-                  <th>Tür</th>
                   <th>Durum</th>
                   <th style="text-align:right;">İşlemler</th>
                 </tr>
@@ -908,6 +951,218 @@
             <button class="btn btn-primary" id="btnUploadClientExe" onclick="uploadClientUpdateExe()">Sunucuya Yükle ve Ekranlara Gönder</button>
           </div>
         </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- 9B. TEKİL EKRAN DAVRANIŞI, ÖZEL KAYAN YAZI VE KENAR AYARLARI -->
+      <!-- ================================================================== -->
+      <section id="page-device-detail" class="page-section">
+        <div class="page-head">
+          <div>
+            <h2 id="devDetTitle">Ekran Ayarları</h2>
+            <p id="devDetMeta">Cihaz bilgileri yükleniyor...</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-soft" onclick="reloadCurrentDetailDevice()">Bu Ekranı Yenile (F5)</button>
+            <a id="devDetOpenPlayerLink" href="#" target="_blank" class="btn btn-secondary">Ekranı Tarayıcıda Aç</a>
+            <button class="btn btn-primary" onclick="saveCurrentDeviceBehavior()">Kaydet ve Ekrana Uygula</button>
+          </div>
+        </div>
+
+        <datalist id="knownGroupsDatalist"></datalist>
+
+        <div class="card">
+          <div class="card-title" style="margin-bottom:12px;">1. Ekran Kimliği ve Grubu</div>
+          <div class="grid-4" style="display:grid; grid-template-columns: 1.3fr 1fr 1fr 1.2fr; gap:12px;">
+            <div class="field" style="margin-bottom:0;">
+              <label for="devDetNameInp">Ekran Adı</label>
+              <input type="text" id="devDetNameInp" class="input" placeholder="Örn: 1. Kat Seminer TV">
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="devDetGroupInp">Ekran Grubu (İstediğiniz grup adını yazın)</label>
+              <input type="text" id="devDetGroupInp" list="knownGroupsDatalist" class="input" placeholder="Örn: Eğitim Katı, Lobi">
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="devDetTypeSel">Cihaz Rolü</label>
+              <select id="devDetTypeSel" class="select">
+                <option value="General">Genel / Seminer Ekranı</option>
+                <option value="DiningHall">Yemekhane Ekranı</option>
+                <option value="Corridor">Koridor / Lobi Ekranı</option>
+                <option value="LedWall">Giriş / Büyük LED Ekran</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="devDetSubtitleInp">Üst Başlık Alt Etiketi</label>
+              <input type="text" id="devDetSubtitleInp" class="input" placeholder="Örn: Kurumsal Bilgi Ekranı">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" style="margin-bottom:4px;">2. Ekran Davranışı (Bu Ekran Ne Göstersin?)</div>
+          <p class="card-sub" style="margin-bottom:12px;">Bu ekranın tek başına veya döngü halinde hangi içerikleri göstereceğini seçin.</p>
+
+          <div class="behavior-grid" id="devBehaviorCardsGrid">
+            <button type="button" class="behavior-card selected" data-bmode="custom_mix" onclick="selectDeviceBehaviorMode('custom_mix')">
+              <div class="behavior-card-title">Karma Yayın Döngüsü</div>
+              <div class="behavior-card-desc">Seçtiğiniz modülleri (Slayt, Seminer, Yemek Menüsü) sırayla döndürür.</div>
+            </button>
+            <button type="button" class="behavior-card" data-bmode="only_slides" onclick="selectDeviceBehaviorMode('only_slides')">
+              <div class="behavior-card-title">Sadece Slayt Akışı</div>
+              <div class="behavior-card-desc">Yalnızca bu ekrana uygun afiş, video ve YouTube slaytlarını oynatır.</div>
+            </button>
+            <button type="button" class="behavior-card" data-bmode="only_seminar" onclick="selectDeviceBehaviorMode('only_seminar')">
+              <div class="behavior-card-title">Sadece Seminer Programı</div>
+              <div class="behavior-card-desc">Yalnızca aktif seminer ve eğitim çizelgesini ekranda tutar.</div>
+            </button>
+            <button type="button" class="behavior-card" data-bmode="only_dining" onclick="selectDeviceBehaviorMode('only_dining')">
+              <div class="behavior-card-title">Sadece Yemek Menüsü</div>
+              <div class="behavior-card-desc">Başka slayt göstermeden sabit olarak haftalık yemek menüsünü gösterir.</div>
+            </button>
+            <button type="button" class="behavior-card" data-bmode="only_announcement" onclick="selectDeviceBehaviorMode('only_announcement')">
+              <div class="behavior-card-title">Sadece Özel Duyuru Panosu</div>
+              <div class="behavior-card-desc">Bu ekrana özel yazdığınız başlık ve duyuru metnini tam ekran gösterir.</div>
+            </button>
+          </div>
+
+          <!-- Karma Modül Seçenekleri -->
+          <div id="devMixOptionsBox" class="notice">
+            <strong style="display:block; margin-bottom:8px;">Bu Ekranda Hangi Modüller Döngüye Girsin?</strong>
+            <div style="display:flex; gap:20px; flex-wrap:wrap; align-items:center;">
+              <label style="display:flex; align-items:center; gap:7px; font-weight:600; cursor:pointer;">
+                <input type="checkbox" id="devDetModSlidesChk" checked> Slaytlar (Afiş / Video / YouTube)
+              </label>
+              <label style="display:flex; align-items:center; gap:7px; font-weight:600; cursor:pointer;">
+                <input type="checkbox" id="devDetModSeminarsChk" checked> Seminer Programları
+              </label>
+              <label style="display:flex; align-items:center; gap:7px; font-weight:600; cursor:pointer;">
+                <input type="checkbox" id="devDetModDiningChk"> Haftalık Yemek Menüsü
+              </label>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span class="card-sub">Yemek Menüsü Süresi (sn):</span>
+                <input type="number" id="devDetDiningDurInp" class="input" value="15" min="5" max="600" style="width:74px; padding:4px 8px; text-align:center;">
+              </div>
+            </div>
+          </div>
+
+          <!-- Sadece Özel Duyuru Seçenekleri -->
+          <div id="devAnnounceOptionsBox" class="notice" style="display:none;">
+            <div class="grid-2">
+              <div class="field">
+                <label for="devDetAnnTitleInp">Duyuru Başlığı</label>
+                <input type="text" id="devDetAnnTitleInp" class="input" value="KURUMSAL DUYURU">
+              </div>
+              <div class="field">
+                <label for="devDetAnnColorInp">Pano Arka Plan Rengi</label>
+                <input type="color" id="devDetAnnColorInp" value="#0f172a" style="width:80px; height:36px; border:1px solid var(--border); border-radius:6px; cursor:pointer;">
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="devDetAnnBodyInp">Duyuru Metni</label>
+              <textarea id="devDetAnnBodyInp" class="textarea" rows="3" placeholder="Ekranda tam boy gösterilecek duyuru mesajını yazın..."></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- BU EKRANA ÖZEL CANLI YAYIN -->
+        <div class="card" id="devLiveCard">
+          <div class="card-head">
+            <div>
+              <div class="card-title">3. Bu Ekranın Canlı Yayını</div>
+              <div class="card-sub">Bu ekrana diğer ekranlardan farklı, kendine ait bir canlı yayın verebilirsiniz.</div>
+            </div>
+            <span class="badge" id="devLiveStatusBadge">Kapalı</span>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="devDetLiveSourceSel">Yayın Kaynağı</label>
+              <select id="devDetLiveSourceSel" class="select" onchange="onDevLiveSourceChange()">
+                <option value="youtube">YouTube / Web Canlı Yayın Linki</option>
+                <option value="channel">Canlı Yayın Stüdyosu Kanalı (Ekran / Pencere Yayını)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="devDetLiveTitleInp">Yayın Başlığı</label>
+              <input type="text" id="devDetLiveTitleInp" class="input" value="Canlı Yayın" placeholder="Örn: Bayram Namazı Canlı">
+            </div>
+          </div>
+          <div class="field" id="devDetLiveYoutubeField">
+            <label for="devDetLiveYoutubeInp">Canlı Yayın Linki</label>
+            <input type="text" id="devDetLiveYoutubeInp" class="input" placeholder="https://www.youtube.com/watch?v=... veya https://www.youtube.com/live/...">
+          </div>
+          <div class="field" id="devDetLiveChannelField" style="display:none;">
+            <label for="devDetLiveChannelInp">Stüdyo Kanal Kodu</label>
+            <input type="text" id="devDetLiveChannelInp" class="input" value="canli-1" placeholder="canli-1">
+            <p class="help-text">Canlı Yayın Stüdyosunda aynı kanal koduyla yayın başlattığınızda bu ekranda görünür.</p>
+          </div>
+          <div class="grid-2">
+            <div class="field" style="margin-bottom:0;">
+              <label for="devDetLiveShowModeSel">Gösterim Şekli</label>
+              <select id="devDetLiveShowModeSel" class="select" onchange="onDevLiveSourceChange()">
+                <option value="fullscreen">Tam Ekran Sürekli (Diğer içerikler durur)</option>
+                <option value="in_loop">Döngü İçinde (Diğer içeriklerle sırayla)</option>
+              </select>
+            </div>
+            <div class="field" id="devDetLiveLoopDurField" style="margin-bottom:0; display:none;">
+              <label for="devDetLiveLoopDurInp">Döngüde Kalma Süresi (sn)</label>
+              <input type="number" id="devDetLiveLoopDurInp" class="input" value="60" min="10" max="3600">
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:14px; flex-wrap:wrap;">
+            <button class="btn btn-success" onclick="startLiveOnCurrentDevice()">Bu Ekranda Canlı Yayını Başlat</button>
+            <button class="btn btn-danger" onclick="stopLiveOnCurrentDevice()">Bu Ekranda Yayını Durdur</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title" style="margin-bottom:8px;">4. Alt Kayan Yazı (Sadece Bu Ekran)</div>
+            <p class="card-sub" style="margin-bottom:12px;">Her ekranın alt kayan yazısını diğer ekranlardan bağımsız açıp kapatabilir veya özel metin yazabilirsiniz.</p>
+            <div class="field">
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600;">
+                <input type="checkbox" id="devDetShowTickerChk"> Bu ekranda altta kayan yazıyı göster
+              </label>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="devDetTickerTextInp">Bu Ekrana Özel Kayan Yazı Metni (Boş bırakılırsa kurum genel yazısı kullanılır)</label>
+              <input type="text" id="devDetTickerTextInp" class="input" placeholder="Örn: Seminer katılımcılarımıza hoş geldiniz...">
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title" style="margin-bottom:8px;">5. Ekran Kenar Sığdırma (Sadece Bu Ekran)</div>
+            <p class="card-sub" style="margin-bottom:12px;">TV veya akıllı tahta görüntüyü sol/sağ kenarlardan çerçeve altına kırpıyorsa (overscan) buradan içeri çekebilirsiniz.</p>
+            <div class="grid-2">
+              <div class="field" style="margin-bottom:0;">
+                <label for="devDetSafePadX">Sol / Sağ Kenar Boşluğu (px)</label>
+                <input type="number" id="devDetSafePadX" class="input" value="0" min="0" max="120">
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label for="devDetSafePadY">Üst / Alt Kenar Boşluğu (px)</label>
+                <input type="number" id="devDetSafePadY" class="input" value="0" min="0" max="80">
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================== -->
+      <!-- 9C. EKRAN GRUPLARI VE GRUBA TEK SEFERDE AKTARIM -->
+      <!-- ================================================================== -->
+      <section id="page-device-groups" class="page-section">
+        <div class="page-head">
+          <div>
+            <h2>Ekran Grupları ve Toplu Aktarım</h2>
+            <p>İstediğiniz ekranları gruplayın; bir gruba tek seferde canlı yayın, slayt, seminer, duyuru veya kayan yazı davranışı aktarın.</p>
+          </div>
+          <button class="btn btn-primary" onclick="openGroupAssignModal('')">+ Yeni Ekran Grubu Oluştur</button>
+        </div>
+
+        <div class="notice" style="margin-bottom:16px;">
+          <strong>İpucu:</strong> Oluşturduğunuz tüm ekran grupları; <strong>Slayt ve Yayın Akışı</strong>, <strong>Seminer Programları</strong>, <strong>Canlı Yayın</strong> ve <strong>Medya Arşivi</strong> içindeki hedef ekran listesinde otomatik olarak <code>Grup: ...</code> şeklinde görünür.
+        </div>
+
+        <div id="deviceGroupsGrid" class="grid-2"></div>
       </section>
 
       <!-- ================================================================== -->
@@ -1434,13 +1689,14 @@
         <div class="field">
           <label for="semEdDisplayStyle">Ekran Görünümü</label>
           <select id="semEdDisplayStyle" class="select">
-            <option value="weekly_table">Çok Günlü Tablo (Yemek Menüsü Stili)</option>
-            <option value="daily_focus">Sadece Bugünün Akışı (Büyük Kartlar)</option>
+            <option value="both_slides">Haftalık + Günün Programı (Arka Arkaya 2 Slayt)</option>
+            <option value="weekly_table">Sadece Haftalık / Çok Günlü Program</option>
+            <option value="daily_focus">Sadece Bugünün Programı</option>
           </select>
         </div>
         <div class="field">
           <label for="semEdFontSize">Yazı (px)</label>
-          <input type="number" id="semEdFontSize" class="input" value="15" min="11" max="24">
+          <input type="number" id="semEdFontSize" class="input" value="15" min="10" max="32">
         </div>
       </div>
 
@@ -1465,17 +1721,112 @@
     </div>
   </div>
 
+  <!-- 13. Ekran Grubu Oluşturma / Ekran Seçme Modalı -->
+  <div id="groupAssignModal" class="modal-backdrop">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>Ekran Grubu Oluştur / Düzenle</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('groupAssignModal')">Kapat</button>
+      </div>
+      <div class="field">
+        <label for="grpAssignNameInp">Grup Adı</label>
+        <input type="text" id="grpAssignNameInp" list="knownGroupsDatalist" class="input" placeholder="Örn: Eğitim Katı Ekranları, Lobi Grubu">
+      </div>
+      <div class="field">
+        <label>Bu Gruba Dahil Edilecek Ekranları Seçin</label>
+        <div id="grpAssignScreensCheckboxes" style="display:flex; flex-direction:column; gap:6px; max-height:42vh; overflow-y:auto;"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary" onclick="closeModal('groupAssignModal')">İptal</button>
+        <button class="btn btn-primary" onclick="submitGroupAssignModal()">Grubu Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 14. Gruba Tek Seferde Davranış / Yayın / Kayan Yazı Aktarma Modalı -->
+  <div id="groupBulkActionModal" class="modal-backdrop">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 id="grpBulkModalTitle">Gruba Tek Seferde Aktar</h3>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('groupBulkActionModal')">Kapat</button>
+      </div>
+
+      <div class="field">
+        <label for="grpBulkBehaviorSel">Gruptaki Tüm Ekranların Yayın Davranışı</label>
+        <select id="grpBulkBehaviorSel" class="select" onchange="onGroupBulkBehaviorChange()">
+          <option value="NO_CHANGE">— Mevcut Davranışları Değiştirme —</option>
+          <option value="custom_mix">Karma Yayın Döngüsü (Modül Seç)</option>
+          <option value="only_slides">Sadece Slayt Akışı</option>
+          <option value="only_seminar">Sadece Seminer Programı</option>
+          <option value="only_dining">Sadece Yemek Menüsü</option>
+          <option value="only_livestream">Sadece Canlı Yayın (Kanal / YouTube)</option>
+          <option value="only_announcement">Sadece Özel Duyuru Panosu</option>
+        </select>
+      </div>
+
+      <div id="grpBulkMixBox" class="notice" style="display:none; margin-bottom:12px;">
+        <div style="display:flex; gap:14px; flex-wrap:wrap;">
+          <label style="display:flex; align-items:center; gap:6px; font-weight:600; cursor:pointer;"><input type="checkbox" id="grpBulkModSlidesChk" checked> Slaytlar</label>
+          <label style="display:flex; align-items:center; gap:6px; font-weight:600; cursor:pointer;"><input type="checkbox" id="grpBulkModSeminarsChk" checked> Seminerler</label>
+          <label style="display:flex; align-items:center; gap:6px; font-weight:600; cursor:pointer;"><input type="checkbox" id="grpBulkModDiningChk"> Yemek Menüsü</label>
+        </div>
+      </div>
+
+      <div id="grpBulkLiveBox" class="notice" style="display:none; margin-bottom:12px;">
+        <div class="field">
+          <label for="grpBulkLiveChannelInp">Canlı Yayın Kanal Kodu</label>
+          <input type="text" id="grpBulkLiveChannelInp" class="input" value="canli-1">
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="grpBulkLiveYoutubeInp">Veya YouTube Canlı Yayın Linki</label>
+          <input type="text" id="grpBulkLiveYoutubeInp" class="input" placeholder="https://www.youtube.com/watch?v=...">
+        </div>
+      </div>
+
+      <div id="grpBulkAnnBox" class="notice" style="display:none; margin-bottom:12px;">
+        <div class="field">
+          <label for="grpBulkAnnTitleInp">Duyuru Başlığı</label>
+          <input type="text" id="grpBulkAnnTitleInp" class="input" value="KURUMSAL DUYURU">
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="grpBulkAnnBodyInp">Duyuru Metni</label>
+          <textarea id="grpBulkAnnBodyInp" class="textarea" rows="3" placeholder="Gruptaki tüm ekranlarda gösterilecek mesaj..."></textarea>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="grpBulkTickerSel">Alt Kayan Yazı Durumu (Gruptaki Tüm Ekranlar)</label>
+        <select id="grpBulkTickerSel" class="select">
+          <option value="NO_CHANGE">— Mevcut Kayan Yazı Ayarını Değiştirme —</option>
+          <option value="ON">Kayan Yazıyı Aç</option>
+          <option value="OFF">Kayan Yazıyı Kapat (Gizle)</option>
+        </select>
+      </div>
+
+      <div class="field" style="margin-bottom:0;">
+        <label for="grpBulkTickerTextInp">Ortak Kayan Yazı Metni (İsteğe bağlı)</label>
+        <input type="text" id="grpBulkTickerTextInp" class="input" placeholder="Doldurursanız gruptaki tüm ekranlara bu yazı aktarılır">
+      </div>
+
+      <div class="modal-foot">
+        <button class="btn btn-secondary" onclick="closeModal('groupBulkActionModal')">İptal</button>
+        <button class="btn btn-primary" onclick="submitGroupBulkActionModal()">Gruptaki Tüm Ekranlara Uygula</button>
+      </div>
+    </div>
+  </div>
+
   <!-- BİLDİRİM KUTUSU -->
   <div id="toastStack" class="toast-stack"></div>
 
   <!-- SİGNALR VE MODÜLER PANEL KODLARI -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
-  <script src="js/core.js?v=3.2"></script>
-  <script src="js/dining.js?v=3.2"></script>
-  <script src="js/seminars.js?v=3.2"></script>
-  <script src="js/slides.js?v=3.2"></script>
-  <script src="js/livestream.js?v=3.0"></script>
-  <script src="js/studio.js?v=3.0"></script>
-  <script src="js/conference_screens.js?v=3.0"></script>
+  <script src="js/core.js?v=4.1"></script>
+  <script src="js/devices.js?v=4.1"></script>
+  <script src="js/dining.js?v=4.1"></script>
+  <script src="js/seminars.js?v=4.1"></script>
+  <script src="js/slides.js?v=4.1"></script>
+  <script src="js/livestream.js?v=4.1"></script>
+  <script src="js/studio.js?v=4.1"></script>
+  <script src="js/conference_screens.js?v=4.1"></script>
 </body>
 </html>

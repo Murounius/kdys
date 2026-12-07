@@ -285,6 +285,17 @@ public class ScreensController : ControllerBase
             return Ok(new { success = true, target = "ALL", message = "Tüm ekranlara yenileme komutu gönderildi." });
         }
 
+        if (target.StartsWith("GROUP:", StringComparison.OrdinalIgnoreCase))
+        {
+            var grpName = target.Substring(6).Trim();
+            var grpScreens = await _db.Screens.Where(s => s.GroupName == grpName).Select(s => s.DeviceCode).ToListAsync();
+            foreach (var code in grpScreens)
+            {
+                await _hub.Clients.Group($"device_{code}").SendAsync("ForceReload", payload);
+            }
+            return Ok(new { success = true, target, message = $"\"{grpName}\" grubundaki {grpScreens.Count} ekrana yenileme komutu gönderildi." });
+        }
+
         await _hub.Clients.Group($"device_{target}").SendAsync("ForceReload", payload);
         return Ok(new { success = true, target, message = $"{target} ekranına yenileme komutu gönderildi." });
     }
@@ -557,6 +568,164 @@ public class ScreensController : ControllerBase
         await _hub.Clients.All.SendAsync("ClientUpdateAvailable", metadata);
         return Ok(new { success = true, message = $"Tüm ekranlara v{metadata?.Version} güncelleme kontrolü gönderildi." });
     }
+
+    /// <summary>
+    /// Tek bir ekranın adını, grubunu, türünü ve kendi bağımsız davranış/kayan yazı profilini kaydeder.
+    /// </summary>
+    [HttpPut("by-code/{deviceCode}/config")]
+    public async Task<IActionResult> UpdateScreenBehaviorConfig(string deviceCode, [FromBody] UpdateScreenBehaviorRequest req)
+    {
+        var screen = await _db.Screens.FirstOrDefaultAsync(s => s.DeviceCode == deviceCode);
+        if (screen == null)
+        {
+            return NotFound(new { success = false, message = "Ekran bulunamadı." });
+        }
+
+        if (!string.IsNullOrWhiteSpace(req.Name)) screen.Name = req.Name.Trim();
+        if (!string.IsNullOrWhiteSpace(req.GroupName)) screen.GroupName = req.GroupName.Trim();
+        if (req.Type.HasValue) screen.Type = req.Type.Value;
+        if (req.Orientation.HasValue) screen.Orientation = req.Orientation.Value;
+        if (req.CurrentConfigJson != null) screen.CurrentConfigJson = req.CurrentConfigJson;
+        screen.UpdatedAt = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync();
+
+        await _hub.Clients.Group($"device_{screen.DeviceCode}").SendAsync("ScreenConfigUpdated", new
+        {
+            deviceCode = screen.DeviceCode,
+            groupName = screen.GroupName
+        });
+
+        return Ok(new
+        {
+            success = true,
+            screen,
+            message = $"\"{screen.Name}\" ekran davranışı ve ayarları kaydedildi."
+        });
+    }
+
+    /// <summary>
+    /// Seçilen ekranları tek seferde belirtilen gruba dahil eder (Yeni grup oluşturma veya grup üyelerini düzenleme).
+    /// </summary>
+    [HttpPost("groups/assign")]
+    public async Task<IActionResult> AssignScreensToGroup([FromBody] AssignScreenGroupRequest req)
+    {
+        var grp = (req.GroupName ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(grp))
+            return BadRequest(new { success = false, message = "Lütfen grup adını girin." });
+
+        var codes = (req.DeviceCodes ?? new List<string>()).Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).ToHashSet();
+        if (codes.Count == 0)
+            return BadRequest(new { success = false, message = "Gruba eklenecek en az bir ekran seçin." });
+
+        var screens = await _db.Screens.Where(s => codes.Contains(s.DeviceCode)).ToListAsync();
+        foreach (var s in screens)
+        {
+            s.GroupName = grp;
+            s.UpdatedAt = DateTime.UtcNow;
+        }
+        await _db.SaveChangesAsync();
+
+        foreach (var s in screens)
+        {
+            await _hub.Clients.Group($"device_{s.DeviceCode}").SendAsync("ScreenConfigUpdated", new
+            {
+                deviceCode = s.DeviceCode,
+                groupName = grp
+            });
+        }
+
+        return Ok(new { success = true, updatedCount = screens.Count, groupName = grp, message = $"{screens.Count} ekran \"{grp}\" grubuna atandı." });
+    }
+
+    /// <summary>
+    /// Bir ekran grubundaki tüm ekranlara tek seferde davranış modu, özel duyuru, canlı yayın veya kayan yazı ayarı aktarır.
+    /// </summary>
+    [HttpPost("groups/apply-config")]
+    public async Task<IActionResult> ApplyGroupBehaviorConfig([FromBody] ApplyGroupConfigRequest req)
+    {
+        var grp = (req.GroupName ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(grp))
+            return BadRequest(new { success = false, message = "Grup adı belirtilmedi." });
+
+        var screens = await _db.Screens.Where(s => s.GroupName == grp).ToListAsync();
+        if (screens.Count == 0)
+            return NotFound(new { success = false, message = $"\"{grp}\" grubunda kayıtlı ekran bulunamadı." });
+
+        var patchDict = new Dictionary<string, JsonElement>();
+        if (!string.IsNullOrWhiteSpace(req.ConfigPatchJson))
+        {
+            using var doc = JsonDocument.Parse(req.ConfigPatchJson);
+            foreach (var prop in doc.RootElement.EnumerateObject())
+            {
+                patchDict[prop.Name] = prop.Value.Clone();
+            }
+        }
+
+        foreach (var s in screens)
+        {
+            var merged = new Dictionary<string, object?>();
+            if (!string.IsNullOrWhiteSpace(s.CurrentConfigJson))
+            {
+                try
+                {
+                    using var curDoc = JsonDocument.Parse(s.CurrentConfigJson);
+                    foreach (var p in curDoc.RootElement.EnumerateObject())
+                    {
+                        merged[p.Name] = JsonSerializer.Deserialize<object>(p.Value.GetRawText());
+                    }
+                }
+                catch { }
+            }
+
+            foreach (var kv in patchDict)
+            {
+                merged[kv.Key] = JsonSerializer.Deserialize<object>(kv.Value.GetRawText());
+            }
+
+            s.CurrentConfigJson = JsonSerializer.Serialize(merged);
+            s.UpdatedAt = DateTime.UtcNow;
+        }
+
+        await _db.SaveChangesAsync();
+
+        foreach (var s in screens)
+        {
+            await _hub.Clients.Group($"device_{s.DeviceCode}").SendAsync("ScreenConfigUpdated", new
+            {
+                deviceCode = s.DeviceCode,
+                groupName = grp
+            });
+        }
+
+        return Ok(new
+        {
+            success = true,
+            updatedCount = screens.Count,
+            message = $"\"{grp}\" grubundaki {screens.Count} ekrana yeni yayın/davranış ayarları aktarıldı."
+        });
+    }
+}
+
+public class UpdateScreenBehaviorRequest
+{
+    public string? Name { get; set; }
+    public string? GroupName { get; set; }
+    public ScreenType? Type { get; set; }
+    public ScreenOrientation? Orientation { get; set; }
+    public string? CurrentConfigJson { get; set; }
+}
+
+public class AssignScreenGroupRequest
+{
+    public string GroupName { get; set; } = string.Empty;
+    public List<string> DeviceCodes { get; set; } = new();
+}
+
+public class ApplyGroupConfigRequest
+{
+    public string GroupName { get; set; } = string.Empty;
+    public string ConfigPatchJson { get; set; } = "{}";
 }
 
 public class RemoteReloadRequest

@@ -125,8 +125,14 @@ function renderSeminarProgramsList() {
 
           <div style="display:flex; align-items:center; gap:6px;">
             <span class="card-sub" style="font-size:12px;">Süre (sn):</span>
-            <input type="number" class="input" value="${Number(p.durationSeconds) || 20}" min="5" max="600" style="width:72px; padding:4px 8px; text-align:center;"
+            <input type="number" class="input" value="${Number(p.durationSeconds) || 20}" min="5" max="600" style="width:70px; padding:4px 8px; text-align:center;"
                    onchange="quickUpdateSeminarProp('${escapeHtml(p.id)}', 'durationSeconds', Math.max(5, parseInt(this.value,10)||20))">
+          </div>
+
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="card-sub" style="font-size:12px;">Yazı Boyutu (px):</span>
+            <input type="number" class="input" value="${Number(p.fontSize) || 15}" min="10" max="32" style="width:66px; padding:4px 8px; text-align:center; font-weight:700;"
+                   onchange="quickUpdateSeminarProp('${escapeHtml(p.id)}', 'fontSize', Math.max(10, Math.min(32, parseInt(this.value,10)||15)))">
           </div>
 
           <select class="select" style="width:auto; padding:5px 10px; font-size:12.5px;"
@@ -138,8 +144,9 @@ function renderSeminarProgramsList() {
 
           <select class="select" style="width:auto; padding:5px 10px; font-size:12.5px;"
                   onchange="quickUpdateSeminarProp('${escapeHtml(p.id)}', 'displayStyle', this.value)">
-            <option value="weekly_table" ${(p.displayStyle || 'weekly_table') === 'weekly_table' ? 'selected' : ''}>Yemek Menüsü Tablo Görünümü (Günler Yan Yana)</option>
-            <option value="daily_focus" ${p.displayStyle === 'daily_focus' ? 'selected' : ''}>Sadece Bugünün Akışı (Büyük Kartlar)</option>
+            <option value="both_slides" ${p.displayStyle === 'both_slides' ? 'selected' : ''}>Haftalık + Günün Programı (Arka Arkaya 2 Slayt)</option>
+            <option value="weekly_table" ${(p.displayStyle || 'weekly_table') === 'weekly_table' ? 'selected' : ''}>Sadece Haftalık / Çok Günlü Program</option>
+            <option value="daily_focus" ${p.displayStyle === 'daily_focus' ? 'selected' : ''}>Sadece Bugünün Programı</option>
           </select>
 
           <select class="select" style="width:auto; padding:5px 10px; font-size:12.5px;" title="Bu seminer hangi ekranlarda gösterilsin?"
@@ -184,10 +191,14 @@ function renderSlidesSeminarBanner() {
       ${enabledList.map(p => `
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding-top:8px; border-top:1px solid var(--border);">
           <strong style="font-size:13px;">${escapeHtml(p.title || 'Seminer Programı')}</strong>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <label style="font-size:12.5px; color:var(--text-secondary);">Slayt Süresi (sn):</label>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <label style="font-size:12.5px; color:var(--text-secondary);">Yazı (px):</label>
+            <input type="number" id="slideSemFont_${escapeHtml(p.id)}" class="input" value="${Number(p.fontSize) || 15}" min="10" max="32"
+                   style="width:66px; padding:4px 8px; text-align:center; font-weight:700;"
+                   onchange="quickUpdateSeminarProp('${escapeHtml(p.id)}', 'fontSize', Math.max(10, Math.min(32, parseInt(this.value,10)||15)))">
+            <label style="font-size:12.5px; color:var(--text-secondary);">Süre (sn):</label>
             <input type="number" id="slideSemDur_${escapeHtml(p.id)}" class="input" value="${Number(p.durationSeconds) || 20}" min="5" max="600"
-                   style="width:76px; padding:4px 8px; text-align:center; font-weight:700;"
+                   style="width:72px; padding:4px 8px; text-align:center; font-weight:700;"
                    onchange="quickUpdateSeminarProp('${escapeHtml(p.id)}', 'durationSeconds', Math.max(5, parseInt(this.value,10)||20))">
             <button class="btn btn-primary btn-sm" onclick="quickUpdateSeminarProp('${escapeHtml(p.id)}', 'durationSeconds', Math.max(5, parseInt(document.getElementById('slideSemDur_${escapeHtml(p.id)}')?.value,10)||20))">Uygula</button>
           </div>
@@ -475,7 +486,7 @@ function captureSeminarDraftFromDom() {
   editingSeminarDraft.durationSeconds = Math.max(5, parseInt(document.getElementById('semEdDuration')?.value, 10) || 20);
   editingSeminarDraft.scheduleMode = document.getElementById('semEdScheduleMode')?.value || 'only_program_days';
   editingSeminarDraft.displayStyle = document.getElementById('semEdDisplayStyle')?.value || 'weekly_table';
-  editingSeminarDraft.fontSize = Math.max(11, Math.min(24, parseInt(document.getElementById('semEdFontSize')?.value, 10) || 15));
+  editingSeminarDraft.fontSize = Math.max(10, Math.min(32, parseInt(document.getElementById('semEdFontSize')?.value, 10) || 15));
 
   const dayCards = document.querySelectorAll('#semEdDaysContainer .sem-day-editor-card');
   const days = [];
