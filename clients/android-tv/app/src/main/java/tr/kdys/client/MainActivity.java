@@ -173,12 +173,24 @@ public class MainActivity extends Activity {
             @JavascriptInterface
             public void openNativeYoutube(final String videoId) {
                 if (videoId == null || videoId.trim().isEmpty()) return;
-                mainHandler.post(() -> showNativeYoutubeOverlay(videoId.trim()));
+                mainHandler.post(() -> showNativeYoutubeOverlay(videoId.trim(), 0f, 0f, 1f, 1f));
+            }
+
+            @JavascriptInterface
+            public void openNativeYoutubeRect(final String videoId, final float xr, final float yr, final float wr, final float hr) {
+                if (videoId == null || videoId.trim().isEmpty()) return;
+                mainHandler.post(() -> showNativeYoutubeOverlay(videoId.trim(), xr, yr, wr, hr));
             }
 
             @JavascriptInterface
             public void closeNativeYoutube() {
                 mainHandler.post(() -> hideNativeYoutubeOverlay());
+            }
+
+            @JavascriptInterface
+            public void openInYoutubeTvApp(final String videoId) {
+                if (videoId == null || videoId.trim().isEmpty()) return;
+                mainHandler.post(() -> launchExternalYoutubeTv(videoId.trim()));
             }
         }, "KdysAndroid");
 
@@ -281,36 +293,112 @@ public class MainActivity extends Activity {
     private String currentYoutubeVideoId = "";
     private int youtubeFallbackStage = 0;
 
-    private void showNativeYoutubeOverlay(String videoId) {
+    private String buildEmbedHtmlPage(String host, String videoId) {
+        boolean noCookie = host != null && host.contains("nocookie");
+        String hostParam = noCookie ? "host: 'https://www.youtube-nocookie.com'," : "";
+        return "<!DOCTYPE html><html><head>"
+            + "<meta charset=\"utf-8\">"
+            + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+            + "<meta name=\"referrer\" content=\"strict-origin-when-cross-origin\">"
+            + "<style>html,body,#ytPlayer{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden;}iframe{border:0;width:100%;height:100%;display:block;}</style>"
+            + "</head><body><div id=\"ytPlayer\"></div>"
+            + "<script src=\"https://www.youtube.com/iframe_api\"></script>"
+            + "<script>"
+            + "var kdysPlayer=null, errSent=false;"
+            + "function fireErr(){ if(errSent) return; errSent=true; if(window.KdysYtBridge) window.KdysYtBridge.notifyWatchError(); }"
+            + "function onYouTubeIframeAPIReady(){"
+            + "  try{"
+            + "    kdysPlayer = new YT.Player('ytPlayer', {"
+            + "      " + hostParam
+            + "      videoId: '" + videoId + "',"
+            + "      playerVars: { autoplay: 1, playsinline: 1, rel: 0, fs: 0, modestbranding: 1, origin: 'https://tr.kdys.client' },"
+            + "      events: {"
+            + "        onReady: function(e){ try{ if(window.__kdysTvMuted){e.target.mute();}else{e.target.unMute();e.target.setVolume(100);} e.target.playVideo(); }catch(ex){} },"
+            + "        onError: function(e){ fireErr(); }"
+            + "      }"
+            + "    });"
+            + "  }catch(ex){ fireErr(); }"
+            + "}"
+            + "setTimeout(function(){ if(!kdysPlayer){ fireErr(); } }, 7000);"
+            + "window.__kdysSetMute = function(m){ window.__kdysTvMuted=m; try{ if(kdysPlayer){ if(m) kdysPlayer.mute(); else { kdysPlayer.unMute(); kdysPlayer.setVolume(100); kdysPlayer.playVideo(); } } }catch(ex){} };"
+            + "</script></body></html>";
+    }
+
+    private void positionYoutubeOverlay(float xr, float yr, float wr, float hr) {
+        if (youtubeOverlayWebView == null || webContainer == null) return;
+        int cw = webContainer.getWidth();
+        int ch = webContainer.getHeight();
+        if (cw > 100 && ch > 100 && wr > 0.1f && hr > 0.1f) {
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                Math.round(cw * wr),
+                Math.round(ch * hr));
+            lp.leftMargin = Math.max(0, Math.round(cw * xr));
+            lp.topMargin = Math.max(0, Math.round(ch * yr));
+            youtubeOverlayWebView.setLayoutParams(lp);
+        } else {
+            youtubeOverlayWebView.setLayoutParams(new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        }
+    }
+
+    private void showNativeYoutubeOverlay(String videoId, float xr, float yr, float wr, float hr) {
         if (youtubeOverlayWebView == null) return;
+        positionYoutubeOverlay(xr, yr, wr, hr);
         youtubeOverlayWebView.setVisibility(View.VISIBLE);
         youtubeOverlayWebView.bringToFront();
         if (videoId.equals(currentYoutubeVideoId)) {
-            youtubeOverlayWebView.evaluateJavascript("window.__kdysTvMuted=false;(function(){var v=document.querySelector('video');if(v){v.muted=false;v.volume=1;if(v.paused)v.play().catch(function(){});}})();", null);
+            youtubeOverlayWebView.evaluateJavascript("if(window.__kdysSetMute){window.__kdysSetMute(false);}else{window.__kdysTvMuted=false;(function(){var v=document.querySelector('video');if(v){v.muted=false;v.volume=1;if(v.paused)v.play().catch(function(){});}})();}", null);
             return;
         }
         currentYoutubeVideoId = videoId;
         youtubeFallbackStage = 0;
-        // Önce gömme kısıtı olmayan mobil YouTube izleme sayfasını aç (gerçek Android UA + çerezler ile)
-        youtubeOverlayWebView.loadUrl("https://m.youtube.com/watch?v=" + videoId);
+        // Aşama 0: Google YouTube IFrame resmi referer/origin yöntemi (Error 153 önler)
+        youtubeOverlayWebView.loadDataWithBaseURL(
+            "https://tr.kdys.client",
+            buildEmbedHtmlPage("www.youtube.com", videoId),
+            "text/html", "utf-8", null);
     }
 
     private void tryYoutubeEmbedFallback() {
         if (youtubeOverlayWebView == null || currentYoutubeVideoId == null || currentYoutubeVideoId.isEmpty()) return;
-        java.util.Map<String, String> headers = new java.util.HashMap<>();
-        headers.put("Referer", "https://www.youtube.com/");
         if (youtubeFallbackStage == 0) {
             youtubeFallbackStage = 1;
-            youtubeOverlayWebView.loadUrl("https://www.youtube.com/embed/" + currentYoutubeVideoId + "?autoplay=1&playsinline=1&rel=0", headers);
+            youtubeOverlayWebView.loadUrl("https://m.youtube.com/watch?v=" + currentYoutubeVideoId);
         } else if (youtubeFallbackStage == 1) {
             youtubeFallbackStage = 2;
-            youtubeOverlayWebView.loadUrl("https://www.youtube-nocookie.com/embed/" + currentYoutubeVideoId + "?autoplay=1&playsinline=1&rel=0", headers);
+            youtubeOverlayWebView.loadDataWithBaseURL(
+                "https://tr.kdys.client",
+                buildEmbedHtmlPage("www.youtube-nocookie.com", currentYoutubeVideoId),
+                "text/html", "utf-8", null);
+        } else if (youtubeFallbackStage == 2) {
+            youtubeFallbackStage = 3;
+            if (webView != null) {
+                webView.evaluateJavascript("window.onKdysAndroidYoutubeFailed && window.onKdysAndroidYoutubeFailed();", null);
+            }
+        }
+    }
+
+    private void launchExternalYoutubeTv(String videoId) {
+        try {
+            android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                Uri.parse("https://www.youtube.com/watch?v=" + videoId));
+            intent.setPackage("com.google.android.youtube.tv");
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception e) {
+            try {
+                android.content.Intent fallback = new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    Uri.parse("https://www.youtube.com/watch?v=" + videoId));
+                fallback.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(fallback);
+            } catch (Exception ignored) {}
         }
     }
 
     private void hideNativeYoutubeOverlay() {
         if (youtubeOverlayWebView == null) return;
-        youtubeOverlayWebView.evaluateJavascript("window.__kdysTvMuted=true;(function(){var v=document.querySelector('video');if(v){v.muted=true;}})();", null);
+        youtubeOverlayWebView.evaluateJavascript("if(window.__kdysSetMute){window.__kdysSetMute(true);}else{window.__kdysTvMuted=true;(function(){var v=document.querySelector('video');if(v){v.muted=true;}})();}", null);
         youtubeOverlayWebView.setVisibility(View.GONE);
     }
 
