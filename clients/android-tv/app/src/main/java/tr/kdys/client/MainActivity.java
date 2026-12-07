@@ -16,6 +16,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
@@ -24,6 +25,8 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.graphics.Bitmap;
+import android.net.Uri;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -126,6 +129,10 @@ public class MainActivity extends Activity {
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         ws.setUserAgentString("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
 
+        CookieManager cookieManager = CookieManager.getInstance();
+        cookieManager.setAcceptCookie(true);
+        cookieManager.setAcceptThirdPartyCookies(webView, true);
+
         webView.clearCache(true);
         webView.setBackgroundColor(Color.parseColor("#14181E"));
         webView.setWebChromeClient(new WebChromeClient() {
@@ -181,26 +188,80 @@ public class MainActivity extends Activity {
 
         // Engelsiz YouTube Tam Ekran Katmanı (Arka planda kesintisiz akar, slayt değişince baştan başlamaz)
         youtubeOverlayWebView = new WebView(this);
+        youtubeOverlayWebView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         WebSettings yws = youtubeOverlayWebView.getSettings();
         yws.setJavaScriptEnabled(true);
         yws.setDomStorageEnabled(true);
+        yws.setDatabaseEnabled(true);
+        yws.setAllowFileAccess(true);
         yws.setMediaPlaybackRequiresUserGesture(false);
         yws.setUseWideViewPort(true);
         yws.setLoadWithOverviewMode(true);
         yws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-        yws.setUserAgentString("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+        // Cihazın kendi WebView motoruna uyumlu UA kullan (sahte Windows UA BotGuard bloğuna takılır)
+        String defaultUa = WebSettings.getDefaultUserAgent(this);
+        String cleanAndroidUa = (defaultUa != null && !defaultUa.isEmpty())
+                ? defaultUa.replace("; wv", "").replaceAll("Version/\\d+\\.\\d+\\s*", "")
+                : "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+        yws.setUserAgentString(cleanAndroidUa);
+        cookieManager.setAcceptThirdPartyCookies(youtubeOverlayWebView, true);
+
         youtubeOverlayWebView.setBackgroundColor(Color.BLACK);
-        youtubeOverlayWebView.setWebChromeClient(new WebChromeClient());
+        youtubeOverlayWebView.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void notifyWatchError() {
+                mainHandler.post(() -> tryYoutubeEmbedFallback());
+            }
+        }, "KdysYtBridge");
+
+        youtubeOverlayWebView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                mainHandler.post(() -> {
+                    try { request.grant(request.getResources()); } catch (Exception ignored) {}
+                });
+            }
+
+            @Override
+            public Bitmap getDefaultVideoPoster() {
+                return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+            }
+        });
+
         youtubeOverlayWebView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                String url = request != null && request.getUrl() != null ? request.getUrl().toString() : "";
+                if (url.startsWith("http://") || url.startsWith("https://")) {
+                    return false; // WebView içinde aç
+                }
+                return true; // intent://, vnd.youtube: gibi dış uygulama yönlendirmelerini engelle
+            }
+
             @Override
             public void onPageFinished(WebView view, String url) {
                 view.evaluateJavascript(
                     "(function(){" +
                     "if(window.__kdysTvYt)return;window.__kdysTvYt=true;" +
                     "var st=document.createElement('style');" +
-                    "st.innerHTML='html,body{overflow:hidden!important;background:#000!important;}ytd-masthead,#masthead-container,#secondary,#below,#comments,#chat,ytd-mini-guide-renderer,ytd-popup-container{display:none!important;}#movie_player,.html5-video-player{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:9999!important;background:#000!important;}video{width:100vw!important;height:100vh!important;object-fit:contain!important;}';" +
+                    "st.innerHTML='html,body{overflow:hidden!important;background:#000!important;margin:0!important;padding:0!important;}ytd-masthead,#masthead-container,#secondary,#below,#comments,#chat,ytd-mini-guide-renderer,ytd-popup-container,ytm-mobile-topbar-renderer,.mobile-topbar-header,ytm-item-section-renderer,ytm-engagement-panel-section-list-renderer{display:none!important;}#movie_player,.html5-video-player,.player-container,.watch-below-the-player{background:#000!important;}#movie_player,.html5-video-player{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:9999!important;}video{width:100vw!important;height:100vh!important;object-fit:contain!important;}';" +
                     "document.head.appendChild(st);" +
-                    "setInterval(function(){var v=document.querySelector('video');if(v){if(window.__kdysTvMuted){v.muted=true;}else{v.muted=false;v.volume=1;}if(v.paused)v.play().catch(function(){v.muted=true;v.play().catch(function(){});});}var sk=document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern');if(sk)sk.click();},1200);" +
+                    "var errHits=0;" +
+                    "setInterval(function(){" +
+                    "  var consentBtn=document.querySelector('form[action*=\"consent\"] button, button[aria-label*=\"Accept all\"], button[aria-label*=\"Tümünü kabul et\"]');" +
+                    "  if(consentBtn){consentBtn.click();}" +
+                    "  var v=document.querySelector('video');" +
+                    "  if(v){if(window.__kdysTvMuted){v.muted=true;}else{v.muted=false;v.volume=1;}if(v.paused)v.play().catch(function(){v.muted=true;v.play().catch(function(){});});}" +
+                    "  var sk=document.querySelector('.ytp-skip-ad-button,.ytp-ad-skip-button,.ytp-ad-skip-button-modern');if(sk)sk.click();" +
+                    "  var errEl=document.querySelector('.ytp-error,.ytp-error-content-wrap,.playable-error-container');" +
+                    "  var hasErr=(errEl && errEl.offsetParent!==null);" +
+                    "  if(!hasErr && (!v || v.readyState===0)){" +
+                    "    var txt=(document.body && document.body.innerText)||'';" +
+                    "    if(/kullanılamıyor|unavailable|not available|confirm you.?re not a bot/i.test(txt)){hasErr=true;}" +
+                    "  }" +
+                    "  if(hasErr){errHits++; if(errHits===3 && window.KdysYtBridge){window.KdysYtBridge.notifyWatchError();}}" +
+                    "  else{errHits=0;}" +
+                    "},1500);" +
                     "})();", null);
             }
         });
@@ -218,6 +279,7 @@ public class MainActivity extends Activity {
     }
 
     private String currentYoutubeVideoId = "";
+    private int youtubeFallbackStage = 0;
 
     private void showNativeYoutubeOverlay(String videoId) {
         if (youtubeOverlayWebView == null) return;
@@ -228,7 +290,22 @@ public class MainActivity extends Activity {
             return;
         }
         currentYoutubeVideoId = videoId;
-        youtubeOverlayWebView.loadUrl("https://www.youtube.com/watch?v=" + videoId);
+        youtubeFallbackStage = 0;
+        // Önce gömme kısıtı olmayan mobil YouTube izleme sayfasını aç (gerçek Android UA + çerezler ile)
+        youtubeOverlayWebView.loadUrl("https://m.youtube.com/watch?v=" + videoId);
+    }
+
+    private void tryYoutubeEmbedFallback() {
+        if (youtubeOverlayWebView == null || currentYoutubeVideoId == null || currentYoutubeVideoId.isEmpty()) return;
+        java.util.Map<String, String> headers = new java.util.HashMap<>();
+        headers.put("Referer", "https://www.youtube.com/");
+        if (youtubeFallbackStage == 0) {
+            youtubeFallbackStage = 1;
+            youtubeOverlayWebView.loadUrl("https://www.youtube.com/embed/" + currentYoutubeVideoId + "?autoplay=1&playsinline=1&rel=0", headers);
+        } else if (youtubeFallbackStage == 1) {
+            youtubeFallbackStage = 2;
+            youtubeOverlayWebView.loadUrl("https://www.youtube-nocookie.com/embed/" + currentYoutubeVideoId + "?autoplay=1&playsinline=1&rel=0", headers);
+        }
     }
 
     private void hideNativeYoutubeOverlay() {

@@ -1676,7 +1676,7 @@
       safePadY: null,
       liveEnabled: false,
       liveSourceType: 'youtube',
-      liveShowMode: 'fullscreen',
+      liveShowMode: 'in_loop',
       liveLoopDuration: 60,
       liveTitle: 'Canlı Yayın'
     };
@@ -3085,9 +3085,9 @@
 
     const waitEnd = el.getAttribute('data-wait-end') === 'true';
 
-    // Canlı yayın veya YouTube slaytı: sadece kullanıcı "Yayın bitene kadar bekle" seçtiyse döngüyü beklet!
+    // Canlı yayın veya YouTube slaytı: birden fazla slayt döngüdeyse süre dolunca sonraki slayta (seminer vb.) geç!
     if (el.getAttribute('data-livestream') || el.getAttribute('data-youtube-id')) {
-      return waitEnd;
+      return activeSlideIds.length <= 1;
     }
 
     // Normal video slaytı (MP4/WebM): "Video bitene kadar bekle" seçiliyse video bitmeden geçme!

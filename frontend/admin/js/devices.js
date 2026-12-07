@@ -45,7 +45,7 @@ function getDefaultScreenBehaviorProfile(screen) {
     // Bu ekrana özel canlı yayın
     liveEnabled: false,
     liveSourceType: 'youtube', // youtube | channel
-    liveShowMode: 'fullscreen', // fullscreen | in_loop
+    liveShowMode: 'in_loop', // in_loop | fullscreen
     liveLoopDuration: 60,
     liveTitle: 'Canlı Yayın'
   };
