@@ -16,26 +16,42 @@ function getValidSeminarDays(prog) {
   return (prog?.days || []).filter(d => Array.isArray(d.sessions) && d.sessions.some(s => (s.title || '').trim() || (s.time || '').trim()));
 }
 
+function getCurrentLocalHHmm() {
+  const now = new Date();
+  return String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+}
+
+function isSeminarEndTimePassedToday(prog, datedDays, isoDate) {
+  const endTime = String(prog?.endTime || '').trim();
+  if (!/^\d{2}:\d{2}$/.test(endTime)) return false;
+  if (isoDate !== getLocalTodayIso()) return false;
+  const mode = prog.scheduleMode || 'only_program_days';
+  const isLastDay = datedDays.length === 0 || mode === 'always' || datedDays[datedDays.length - 1] === isoDate;
+  if (!isLastDay) return false;
+  return getCurrentLocalHHmm() >= endTime;
+}
+
 function isSeminarProgramActiveOnDate(prog, isoDate) {
   if (!prog || prog.isActive === false) return false;
   const days = getValidSeminarDays(prog);
   if (days.length === 0) return false;
 
   const mode = prog.scheduleMode || 'only_program_days';
-  if (mode === 'always') return true;
-
   const datedDays = days.map(d => d.date).filter(Boolean).sort();
-  if (mode === 'date_range') {
-    if (datedDays.length === 0) return true;
-    const minD = datedDays[0];
-    const maxD = datedDays[datedDays.length - 1];
-    return isoDate >= minD && isoDate <= maxD;
+
+  let dayMatch = false;
+  if (mode === 'always') {
+    dayMatch = true;
+  } else if (mode === 'date_range') {
+    if (datedDays.length === 0) dayMatch = true;
+    else dayMatch = isoDate >= datedDays[0] && isoDate <= datedDays[datedDays.length - 1];
+  } else {
+    // Varsayılan: only_program_days — yalnızca programın tanımlı olduğu günlerde göster
+    dayMatch = datedDays.length > 0 ? datedDays.includes(isoDate) : true;
   }
 
-  // Varsayılan: only_program_days — yalnızca programın tanımlı olduğu günlerde göster
-  if (datedDays.length > 0) {
-    return datedDays.includes(isoDate);
-  }
+  if (!dayMatch) return false;
+  if (isSeminarEndTimePassedToday(prog, datedDays, isoDate)) return false;
   return true;
 }
 
@@ -80,14 +96,18 @@ function renderSeminarProgramsList() {
       : (dated.length === 1 ? formatIsoTr(dated[0]) : `${formatIsoTr(dated[0])} – ${formatIsoTr(dated[dated.length - 1])}`);
 
     const activeToday = isSeminarProgramActiveOnDate(p, today);
-    const isPast = dated.length > 0 && dated[dated.length - 1] < today && (p.scheduleMode || 'only_program_days') !== 'always';
+    const endedByTimeToday = isSeminarEndTimePassedToday(p, dated, today);
+    const isPast = ((dated.length > 0 && dated[dated.length - 1] < today) || endedByTimeToday) && (p.scheduleMode || 'only_program_days') !== 'always';
+    const isUnassigned = p.targetScreen === 'NONE';
     const statusBadge = p.isActive === false
       ? '<span class="badge">Pasif</span>'
-      : (activeToday
-          ? '<span class="badge badge-success">Bugün Slaytta Yayında</span>'
-          : (isPast
-              ? '<span class="badge">Tamamlandı</span>'
-              : '<span class="badge badge-accent">Program Gününü Bekliyor</span>'));
+      : (isUnassigned
+          ? '<span class="badge badge-primary">Atanmaya Hazır (Henüz Ekrana Eklenmedi)</span>'
+          : (activeToday
+              ? '<span class="badge badge-success">Bugün Slaytta Yayında</span>'
+              : (isPast
+                  ? '<span class="badge">Tamamlandı</span>'
+                  : '<span class="badge badge-accent">Program Gününü Bekliyor</span>')));
 
     const dayPills = validDays.map(d => {
       const lbl = d.date ? formatIsoTr(d.date) : (d.dayLabel || 'Gün');
@@ -104,10 +124,13 @@ function renderSeminarProgramsList() {
               ${statusBadge}
             </div>
             <div class="card-sub" style="margin-top:4px;">
-              ${p.subtitle ? `${escapeHtml(p.subtitle)} • ` : ''}${escapeHtml(dateRangeStr)} • <strong>${validDays.length} Gün</strong> • ${totalSessions} Oturum
+              ${p.subtitle ? `${escapeHtml(p.subtitle)} • ` : ''}${escapeHtml(dateRangeStr)}${p.endTime ? ` (Bitiş: <strong>${escapeHtml(p.endTime)}</strong>)` : ''} • <strong>${validDays.length} Gün</strong> • ${totalSessions} Oturum
             </div>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" onclick="moveSeminarProgram('${escapeHtml(p.id)}', -1)" title="Sırada Yukarı Taşı">↑</button>
+            <button class="btn btn-secondary btn-sm" onclick="moveSeminarProgram('${escapeHtml(p.id)}', 1)" title="Sırada Aşağı Taşı">↓</button>
+            <button class="btn btn-soft btn-sm" onclick="duplicateSeminarProgram('${escapeHtml(p.id)}')" title="Ayrı bir slayt döngüsü için kopyasını oluştur">Çoğalt (Ayrı Slayt)</button>
             <button class="btn btn-primary btn-sm" onclick="openEditSeminarModal('${escapeHtml(p.id)}')">Programı Düzenle</button>
             <button class="btn btn-danger btn-sm" onclick="deleteSeminarProgram('${escapeHtml(p.id)}')">Sil</button>
           </div>
@@ -135,6 +158,12 @@ function renderSeminarProgramsList() {
                    onchange="quickUpdateSeminarProp('${escapeHtml(p.id)}', 'fontSize', Math.max(10, Math.min(32, parseInt(this.value,10)||15)))">
           </div>
 
+          <div style="display:flex; align-items:center; gap:6px;" title="Son gün bu saat geldiğinde seminer otomatik yayından kalkar (boşsa gün sonuna kadar sürer)">
+            <span class="card-sub" style="font-size:12px;">Bitiş Saati:</span>
+            <input type="time" class="input" value="${escapeHtml(p.endTime || '')}" style="width:108px; padding:4px 6px; font-weight:600;"
+                   onchange="quickUpdateSeminarProp('${escapeHtml(p.id)}', 'endTime', this.value)">
+          </div>
+
           <select class="select" style="width:auto; padding:5px 10px; font-size:12.5px;"
                   onchange="quickUpdateSeminarProp('${escapeHtml(p.id)}', 'scheduleMode', this.value)">
             <option value="only_program_days" ${(p.scheduleMode || 'only_program_days') === 'only_program_days' ? 'selected' : ''}>Yalnızca Program Olan Günlerde</option>
@@ -149,9 +178,19 @@ function renderSeminarProgramsList() {
             <option value="daily_focus" ${p.displayStyle === 'daily_focus' ? 'selected' : ''}>Sadece Bugünün Programı</option>
           </select>
 
+          <select class="select" style="width:auto; padding:5px 10px; font-size:12.5px;" title="Bugünden itibaren ekranda kaç gün gösterilsin?"
+                  onchange="quickUpdateSeminarProp('${escapeHtml(p.id)}', 'visibleDaysCount', parseInt(this.value, 10) || 0)">
+            <option value="0" ${!(Number(p.visibleDaysCount) > 0) ? 'selected' : ''}>Gün Sayısı: Tümü</option>
+            <option value="1" ${Number(p.visibleDaysCount) === 1 ? 'selected' : ''}>Bugünden 1 Gün</option>
+            <option value="2" ${Number(p.visibleDaysCount) === 2 ? 'selected' : ''}>Bugünden 2 Gün</option>
+            <option value="3" ${Number(p.visibleDaysCount) === 3 ? 'selected' : ''}>Bugünden 3 Gün</option>
+            <option value="4" ${Number(p.visibleDaysCount) === 4 ? 'selected' : ''}>Bugünden 4 Gün</option>
+            <option value="5" ${Number(p.visibleDaysCount) === 5 ? 'selected' : ''}>Bugünden 5 Gün</option>
+          </select>
+
           <select class="select" style="width:auto; padding:5px 10px; font-size:12.5px;" title="Bu seminer hangi ekranlarda gösterilsin?"
                   onchange="quickUpdateSeminarProp('${escapeHtml(p.id)}', 'targetScreen', this.value)">
-            ${buildTargetScreenOptionsHtml(p.targetScreen || 'ALL')}
+            ${buildTargetScreenOptionsHtml(p.targetScreen || 'ALL', { allowNone: true })}
           </select>
         </div>
       </div>
@@ -167,13 +206,12 @@ function renderSlidesSeminarBanner() {
   const activeToday = list.filter(p => isSeminarProgramActiveOnDate(p, today));
   const enabledCount = list.filter(p => p.isActive !== false).length;
 
-  if (enabledCount === 0) {
+  if (list.length === 0) {
     banner.style.display = 'none';
     return;
   }
 
   banner.style.display = 'block';
-  const enabledList = list.filter(p => p.isActive !== false);
   banner.innerHTML = `
     <div style="display:flex; flex-direction:column; gap:10px;">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
@@ -182,28 +220,38 @@ function renderSlidesSeminarBanner() {
             <span class="badge ${activeToday.length > 0 ? 'badge-success' : 'badge-accent'}">Seminer Slaytı</span>
             <strong style="font-size:13.5px;">${activeToday.length > 0
               ? `Bugün Yayında (${activeToday.length} Program)`
-              : `${enabledCount} aktif seminer programı kendi günlerinde otomatik yayına girecek`}</strong>
+              : (enabledCount > 0 ? `${enabledCount} aktif seminer programı kendi günlerinde yayına girecek` : 'Tüm seminer programları gizli')}</strong>
           </div>
-          <div class="card-sub">Her seminerin ekranda kaç saniye kalacağını buradan veya Seminer Programları sayfasından ayarlayabilirsiniz.</div>
+          <div class="card-sub">Seminer programlarını buradan tek tıkla gösterebilir/gizleyebilir, sırasını ve süresini değiştirebilirsiniz.</div>
         </div>
         <button class="btn btn-secondary btn-sm" onclick="navigateTo('page-seminars')">Seminer Programlarını Yönet</button>
       </div>
-      ${enabledList.map(p => `
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding-top:8px; border-top:1px solid var(--border);">
-          <strong style="font-size:13px;">${escapeHtml(p.title || 'Seminer Programı')}</strong>
+      ${list.map(p => {
+        const orderKey = 'seminar:' + p.id;
+        const pos = typeof getGlobalSlideOrderIndex === 'function' ? getGlobalSlideOrderIndex(orderKey) : -1;
+        return `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding-top:8px; border-top:1px solid var(--border); opacity:${p.isActive === false ? '0.6' : '1'};">
+          <div style="display:flex; align-items:center; gap:8px;">
+            ${pos >= 0 ? `<span class="badge badge-primary">#${pos + 1}</span>` : ''}
+            <strong style="font-size:13px;">${escapeHtml(p.title || 'Seminer Programı')}</strong>
+          </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <label style="display:flex; align-items:center; gap:5px; font-size:12.5px; font-weight:600; cursor:pointer;">
+              <input type="checkbox" ${p.isActive !== false ? 'checked' : ''} onchange="quickUpdateSeminarProp('${escapeHtml(p.id)}', 'isActive', this.checked)"> Göster
+            </label>
             <label style="font-size:12.5px; color:var(--text-secondary);">Yazı (px):</label>
             <input type="number" id="slideSemFont_${escapeHtml(p.id)}" class="input" value="${Number(p.fontSize) || 15}" min="10" max="32"
-                   style="width:66px; padding:4px 8px; text-align:center; font-weight:700;"
+                   style="width:62px; padding:4px 6px; text-align:center; font-weight:700;"
                    onchange="quickUpdateSeminarProp('${escapeHtml(p.id)}', 'fontSize', Math.max(10, Math.min(32, parseInt(this.value,10)||15)))">
             <label style="font-size:12.5px; color:var(--text-secondary);">Süre (sn):</label>
             <input type="number" id="slideSemDur_${escapeHtml(p.id)}" class="input" value="${Number(p.durationSeconds) || 20}" min="5" max="600"
-                   style="width:72px; padding:4px 8px; text-align:center; font-weight:700;"
+                   style="width:66px; padding:4px 6px; text-align:center; font-weight:700;"
                    onchange="quickUpdateSeminarProp('${escapeHtml(p.id)}', 'durationSeconds', Math.max(5, parseInt(this.value,10)||20))">
-            <button class="btn btn-primary btn-sm" onclick="quickUpdateSeminarProp('${escapeHtml(p.id)}', 'durationSeconds', Math.max(5, parseInt(document.getElementById('slideSemDur_${escapeHtml(p.id)}')?.value,10)||20))">Uygula</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="moveGlobalSlideOrder('${escapeHtml(orderKey)}', -1)" title="Genel döngüde yukarı al">↑</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="moveGlobalSlideOrder('${escapeHtml(orderKey)}', 1)" title="Genel döngüde aşağı al">↓</button>
           </div>
         </div>
-      `).join('')}
+      `;}).join('')}
     </div>
   `;
 }
@@ -223,6 +271,36 @@ async function deleteSeminarProgram(id) {
   AppState.seminarPrograms = (AppState.seminarPrograms || []).filter(p => p.id !== id);
   renderSeminarProgramsList();
   await pushFullDiningConfig(false);
+}
+
+async function moveSeminarProgram(id, delta) {
+  const list = AppState.seminarPrograms || [];
+  const idx = list.findIndex(p => p.id === id);
+  const target = idx + delta;
+  if (idx < 0 || target < 0 || target >= list.length) return;
+  const item = list.splice(idx, 1)[0];
+  list.splice(target, 0, item);
+  renderSeminarProgramsList();
+  await pushFullDiningConfig(false);
+}
+
+async function duplicateSeminarProgram(id) {
+  const src = (AppState.seminarPrograms || []).find(p => p.id === id);
+  if (!src) return;
+  const copy = JSON.parse(JSON.stringify(src));
+  copy.id = 'sem_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+  // Eğer kopyalanan tüm günler ise yenisini sadece bugüne, değilse tersine ayarla ki kullanıcı iki slayt olarak döndürebilsin
+  if ((src.displayStyle || 'weekly_table') === 'weekly_table') {
+    copy.displayStyle = 'daily_focus';
+    copy.title = (src.title || 'Seminer Programı') + ' (Günün Programı)';
+  } else {
+    copy.title = (src.title || 'Seminer Programı') + ' (Ek Slayt)';
+  }
+  const idx = AppState.seminarPrograms.findIndex(p => p.id === id);
+  AppState.seminarPrograms.splice(idx + 1, 0, copy);
+  renderSeminarProgramsList();
+  await pushFullDiningConfig(false);
+  showToast('Seminer programı kopyası ayrı slayt olarak eklendi.', 'success');
 }
 
 // ============================================================================
@@ -299,8 +377,8 @@ JSON formatı:
       "sessions": [
         {
           "time": "09:30 - 10:30",
-          "title": "Oturum / Ders / Konu başlığı",
-          "speaker": "Konuşmacı veya eğitmen (varsa, yoksa boş string)",
+          "title": "Oturum / Ders / Konu başlığı (birden fazla alt başlık varsa \\n ile ayır)",
+          "speaker": "Konuşmacı adı, unvanı ve görevi (unvan/kurum bilgisini ASLA silme; birden fazla konuşmacı varsa her birini \\n ile yeni satıra yaz)",
           "location": "Salon / yer (varsa, yoksa boş string)"
         }
       ]
@@ -310,9 +388,11 @@ JSON formatı:
 Kurallar:
 - Yalnızca program bulunan günleri days dizisine ekle.
 - Saatleri kronolojik sırayla ve Türkçe karakterleri (ç,ğ,ı,İ,ö,ş,ü) doğru yaz.
+- Konuşmacıların unvan, görev ve kurum bilgilerini (ör. "Dr. Mustafa ACAR / İzmir Dini Yüksek İhtisas Merkezi Müdürü") kesinlikle kısaltma veya atlama; belgede nasılsa eksiksiz aktar.
+- Aynı oturumda birden fazla konuşmacı varsa her konuşmacıyı unvanıyla birlikte yeni satıra (\\n) yaz.
 - Yemek / çay arası gibi akış maddeleri varsa kısa ve temiz biçimde ekle.`;
 
-  let models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-flash-latest'];
+  let models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.0-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
   try {
     setStatus('API anahtarı ve uygun Gemini modelleri kontrol ediliyor...');
     const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
@@ -330,13 +410,16 @@ Kurallar:
         .filter(name => name.includes('gemini') && !name.includes('embedding') && !name.includes('tts') && !name.includes('image-generation'));
 
       const prioritized = [
-        ...valid.filter(n => n === 'gemini-2.5-flash'),
-        ...valid.filter(n => n === 'gemini-2.0-flash'),
-        ...valid.filter(n => n === 'gemini-2.5-flash-lite' || n === 'gemini-2.0-flash-lite'),
-        ...valid.filter(n => n.includes('flash') && !['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash-lite'].includes(n)),
+        ...valid.filter(n => n === 'gemini-3.5-flash-lite'),
+        ...valid.filter(n => n === 'gemini-3.5-flash'),
+        ...valid.filter(n => n.startsWith('gemini-3') && n.includes('flash')),
+        ...valid.filter(n => n === 'gemini-flash-latest' || n === 'gemini-flash-lite-latest'),
+        ...valid.filter(n => n.includes('flash') && !n.includes('2.0') && !n.includes('2.5')),
+        ...valid.filter(n => n.startsWith('gemini-3')),
+        ...valid.filter(n => n.includes('flash')),
         ...valid.filter(n => !n.includes('flash'))
       ];
-      if (prioritized.length > 0) models = [...new Set(prioritized)].slice(0, 5);
+      if (prioritized.length > 0) models = [...new Set(prioritized)].slice(0, 8);
     }
   } catch (e) {}
 
@@ -417,6 +500,7 @@ Kurallar:
     title: (parsed.title || file.name.replace(/\.[^.]+$/, '') || 'Seminer Programı').trim(),
     subtitle: (parsed.subtitle || '').trim(),
     isActive: true,
+    targetScreen: 'NONE',
     durationSeconds: 20,
     scheduleMode: 'only_program_days',
     displayStyle: 'weekly_table',
@@ -425,7 +509,7 @@ Kurallar:
   };
 
   openSeminarEditorWithDraft(draft, true);
-  showToast(`${normalizedDays.length} günlük seminer programı okundu. İnceleyip kaydedebilirsiniz.`, 'success');
+  showToast(`${normalizedDays.length} günlük seminer programı okundu. Kaydettiğinizde ekranlara atamaya hazır olacaktır.`, 'success');
 }
 
 // ============================================================================
@@ -438,6 +522,7 @@ function openNewSeminarManualModal() {
     title: 'Kurumsal Seminer Programı',
     subtitle: '',
     isActive: true,
+    targetScreen: 'NONE',
     durationSeconds: 20,
     scheduleMode: 'only_program_days',
     displayStyle: 'weekly_table',
@@ -473,6 +558,8 @@ function openSeminarEditorWithDraft(draft, isNew) {
   document.getElementById('semEdScheduleMode').value = draft.scheduleMode || 'only_program_days';
   document.getElementById('semEdDisplayStyle').value = draft.displayStyle || 'weekly_table';
   document.getElementById('semEdFontSize').value = Number(draft.fontSize) || 15;
+  const endTimeEl = document.getElementById('semEdEndTime');
+  if (endTimeEl) endTimeEl.value = draft.endTime || '';
   document.getElementById('semEdAlignStartDate').value = draft.days?.[0]?.date || getLocalTodayIso();
 
   renderSeminarDraftDays();
@@ -487,6 +574,7 @@ function captureSeminarDraftFromDom() {
   editingSeminarDraft.scheduleMode = document.getElementById('semEdScheduleMode')?.value || 'only_program_days';
   editingSeminarDraft.displayStyle = document.getElementById('semEdDisplayStyle')?.value || 'weekly_table';
   editingSeminarDraft.fontSize = Math.max(10, Math.min(32, parseInt(document.getElementById('semEdFontSize')?.value, 10) || 15));
+  editingSeminarDraft.endTime = (document.getElementById('semEdEndTime')?.value || '').trim();
 
   const dayCards = document.querySelectorAll('#semEdDaysContainer .sem-day-editor-card');
   const days = [];
@@ -530,11 +618,11 @@ function renderSeminarDraftDays() {
 
       <div style="display:flex; flex-direction:column; gap:6px;">
         ${(day.sessions || []).map((s, sIdx) => `
-          <div class="sem-session-row" style="display:grid; grid-template-columns: 125px 1.6fr 1fr 0.8fr auto; gap:6px; align-items:center;">
-            <input type="text" class="input sem-s-time" value="${escapeHtml(s.time || '')}" placeholder="09:30 - 10:30" style="padding:5px 8px; font-size:12.5px;">
-            <input type="text" class="input sem-s-title" value="${escapeHtml(s.title || '')}" placeholder="Oturum / Konu Başlığı" style="padding:5px 8px; font-size:12.5px; font-weight:600;">
-            <input type="text" class="input sem-s-speaker" value="${escapeHtml(s.speaker || '')}" placeholder="Konuşmacı (isteğe bağlı)" style="padding:5px 8px; font-size:12.5px;">
-            <input type="text" class="input sem-s-loc" value="${escapeHtml(s.location || '')}" placeholder="Salon / Yer" style="padding:5px 8px; font-size:12.5px;">
+          <div class="sem-session-row" style="display:grid; grid-template-columns: 120px 1.45fr 1.35fr 0.75fr auto; gap:6px; align-items:start;">
+            <input type="text" class="input sem-s-time" value="${escapeHtml(s.time || '')}" placeholder="09:30 - 10:30" style="padding:6px 8px; font-size:12.5px;">
+            <textarea class="textarea sem-s-title" rows="2" placeholder="Oturum / Konu Başlığı (Enter ile alt satıra geçilebilir)" style="padding:5px 8px; font-size:12.5px; font-weight:600; min-height:44px; resize:vertical;">${escapeHtml(s.title || '')}</textarea>
+            <textarea class="textarea sem-s-speaker" rows="2" placeholder="Konuşmacı / Unvan (Enter ile her kişiyi alt satıra yazın)" style="padding:5px 8px; font-size:12.5px; min-height:44px; resize:vertical;">${escapeHtml(s.speaker || '')}</textarea>
+            <input type="text" class="input sem-s-loc" value="${escapeHtml(s.location || '')}" placeholder="Salon / Yer" style="padding:6px 8px; font-size:12.5px;">
             <button type="button" class="btn btn-secondary btn-sm" onclick="removeSeminarSessionRow(${dIdx}, ${sIdx})" title="Oturumu sil">×</button>
           </div>
         `).join('')}
@@ -620,8 +708,9 @@ async function saveSeminarDraftToSystem() {
     durationSeconds: editingSeminarDraft.durationSeconds || 20,
     scheduleMode: editingSeminarDraft.scheduleMode || 'only_program_days',
     displayStyle: editingSeminarDraft.displayStyle || 'weekly_table',
-    targetScreen: editingSeminarDraft.targetScreen || 'ALL',
+    targetScreen: editingSeminarDraft.targetScreen || 'NONE',
     fontSize: editingSeminarDraft.fontSize || 15,
+    endTime: editingSeminarDraft.endTime || '',
     days: cleanDays
   };
 
@@ -637,7 +726,9 @@ async function saveSeminarDraftToSystem() {
   renderSeminarProgramsList();
   const ok = await pushFullDiningConfig(true);
   if (ok) {
-    showToast(`"${record.title}" kaydedildi ve program günlerinde slaytta yayınlanmak üzere eklendi.`, 'success');
+    showToast(record.targetScreen === 'NONE'
+      ? `"${record.title}" kaydedildi. İstediğiniz ekranın sayfasından veya Slayt Sihirbazından ekleyebilirsiniz.`
+      : `"${record.title}" kaydedildi ve güncellendi.`, 'success');
   } else {
     showToast('Seminer kaydedilirken sunucu hatası oluştu.', 'error');
   }

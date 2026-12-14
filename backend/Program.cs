@@ -114,9 +114,40 @@ using (var scope = app.Services.CreateScope())
             ALTER TABLE IF EXISTS ""DailyMenus"" ADD COLUMN IF NOT EXISTS ""DinnerItemsJson"" text DEFAULT '[]';
             ALTER TABLE IF EXISTS ""DailyMenus"" ADD COLUMN IF NOT EXISTS ""DinnerCalories"" integer;
             ALTER TABLE IF EXISTS ""DailyMenus"" ADD COLUMN IF NOT EXISTS ""DinnerServiceHours"" character varying(50) DEFAULT '18:00 - 19:30';
+
+            CREATE TABLE IF NOT EXISTS ""ScreenGroups"" (
+                ""Id"" uuid NOT NULL PRIMARY KEY,
+                ""Name"" character varying(100) NOT NULL,
+                ""Description"" character varying(300) NOT NULL DEFAULT '',
+                ""IsSynchronized"" boolean NOT NULL DEFAULT true,
+                ""SyncEpochMs"" bigint NOT NULL DEFAULT 0,
+                ""CreatedAt"" timestamp with time zone NOT NULL DEFAULT NOW(),
+                ""UpdatedAt"" timestamp with time zone NOT NULL DEFAULT NOW()
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS ""IX_ScreenGroups_Name"" ON ""ScreenGroups"" (""Name"");
         ");
 
         SeedInitialData(db);
+
+        // Mevcut ekranların GroupName değerlerini ve varsayılan grupları ScreenGroups tablosuna aktar
+        var existingGroupNames = db.ScreenGroups.Select(g => g.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var requiredDefaults = new[] { "Genel", "Yemekhane", "Konferans" };
+        var screenGrpNames = db.Screens.Select(s => s.GroupName).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().ToList();
+        foreach (var gName in requiredDefaults.Concat(screenGrpNames))
+        {
+            var trimmed = (gName ?? "").Trim();
+            if (!string.IsNullOrEmpty(trimmed) && !existingGroupNames.Contains(trimmed))
+            {
+                db.ScreenGroups.Add(new Kdys.Api.Models.ScreenGroup
+                {
+                    Name = trimmed,
+                    IsSynchronized = true,
+                    SyncEpochMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                });
+                existingGroupNames.Add(trimmed);
+            }
+        }
+        db.SaveChanges();
     }
     catch (Exception ex)
     {

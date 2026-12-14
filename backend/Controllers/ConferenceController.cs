@@ -73,11 +73,10 @@ public class ConferenceController : ControllerBase
                 HallCode = "CONF",
                 Title = "Kurumsal Toplantı ve Seminer",
                 Subtitle = "1. Konferans Salonu",
-                DeskCount = 5,
-                HasLectern = true,
+                DeskCount = 0,
+                HasLectern = false,
                 IsActive = true,
-                IsDraft = false,
-                LecternConfig = new LecternConfig { Mode = LecternMode.InstitutionLogo, CustomTitle = "Hoş Geldiniz" }
+                IsDraft = false
             };
             _db.Seminars.Add(defaultHall);
             await _db.SaveChangesAsync();
@@ -133,6 +132,21 @@ public class ConferenceController : ControllerBase
             var lecCode = MakeLecternDeviceCode(h.HallCode);
             allScreens.TryGetValue(lecCode, out var lecScr);
 
+            var generalScreens = allScreens.Values
+                .Where(s => s.Type != ScreenType.ConferenceDesk && s.Type != ScreenType.ConferenceLectern &&
+                            string.Equals(s.GroupName?.Trim(), h.HallName?.Trim(), StringComparison.OrdinalIgnoreCase))
+                .OrderBy(s => s.DeviceCode)
+                .Select(s => new
+                {
+                    id = s.Id,
+                    deviceCode = s.DeviceCode,
+                    name = s.Name,
+                    macAddress = s.MacAddress,
+                    isOnline = s.IsOnline,
+                    orientation = s.Orientation.ToString()
+                })
+                .ToList();
+
             return new
             {
                 id = h.Id,
@@ -147,6 +161,7 @@ public class ConferenceController : ControllerBase
                 lecternIsOnline = lecScr?.IsOnline ?? false,
                 lectern = h.LecternConfig,
                 desks,
+                generalScreens,
                 themeColor = h.ThemeColor,
                 accentColor = h.AccentColor
             };
@@ -252,6 +267,148 @@ public class ConferenceController : ControllerBase
         await _db.SaveChangesAsync();
         await _hub.Clients.All.SendAsync("ConferenceScreensReload");
         return Ok(new { success = true, message = "Salon bilgileri güncellendi." });
+    }
+
+    /// <summary>
+    /// Cihaz Eşleştirme Sihirbazı üzerinden salona Kürsü, Masa veya Genel Ekran ekler/eşleştirir.
+    /// </summary>
+    [HttpPost("halls/{hallId:guid}/register-device")]
+    public async Task<IActionResult> RegisterHallDevice(Guid hallId, [FromBody] RegisterHallDeviceDto dto)
+    {
+        var hall = await _db.Seminars.Include(s => s.LecternConfig).FirstOrDefaultAsync(s => s.Id == hallId);
+        if (hall == null) return NotFound(new { message = "Salon bulunamadı." });
+
+        var role = (dto.Role ?? "screen").Trim().ToLowerInvariant();
+        var cleanMac = string.IsNullOrWhiteSpace(dto.MacAddress) ? null : dto.MacAddress.Trim().ToUpperInvariant();
+        string deviceCode;
+        string defaultName;
+        ScreenType scrType;
+        ScreenOrientation orient;
+        int? deskNum = null;
+
+        if (role == "lectern")
+        {
+            hall.HasLectern = true;
+            if (hall.LecternConfig == null)
+            {
+                hall.LecternConfig = new LecternConfig
+                {
+                    Mode = LecternMode.InstitutionLogo,
+                    CustomTitle = hall.HallName,
+                    RemainingMinutes = 15,
+                    ScalePercent = 100
+                };
+            }
+            deviceCode = MakeLecternDeviceCode(hall.HallCode);
+            defaultName = $"{hall.HallName} — Kürsü";
+            scrType = ScreenType.ConferenceLectern;
+            orient = ScreenOrientation.Vertical;
+        }
+        else if (role == "desk")
+        {
+            hall.DeskCount = Math.Max(0, hall.DeskCount) + 1;
+            deskNum = hall.DeskCount;
+            deviceCode = MakeDeskDeviceCode(hall.HallCode, deskNum.Value);
+            defaultName = $"{hall.HallName} — Masa {deskNum.Value}";
+            scrType = ScreenType.ConferenceDesk;
+            orient = ScreenOrientation.Horizontal;
+        }
+        else
+        {
+            var prefix = $"KDYS-{hall.HallCode}-SCR-";
+            var existingCnt = await _db.Screens.CountAsync(s => s.DeviceCode.StartsWith(prefix));
+            int seq = existingCnt + 1;
+            deviceCode = $"{prefix}{seq:D2}";
+            while (await _db.Screens.AnyAsync(s => s.DeviceCode == deviceCode))
+            {
+                seq++;
+                deviceCode = $"{prefix}{seq:D2}";
+            }
+            defaultName = $"{hall.HallName} — Ekran {seq}";
+            scrType = ScreenType.General;
+            orient = string.Equals(dto.Orientation, "Vertical", StringComparison.OrdinalIgnoreCase)
+                ? ScreenOrientation.Vertical
+                : ScreenOrientation.Horizontal;
+        }
+
+        // Aynı MAC başka bir ekranda tanımlıysa temizle
+        if (!string.IsNullOrEmpty(cleanMac))
+        {
+            var prevMacScreens = await _db.Screens.Where(s => s.MacAddress == cleanMac && s.DeviceCode != deviceCode).ToListAsync();
+            foreach (var p in prevMacScreens) p.MacAddress = null;
+        }
+
+        var existing = await _db.Screens.FirstOrDefaultAsync(s => s.DeviceCode == deviceCode);
+        if (existing == null)
+        {
+            _db.Screens.Add(new Screen
+            {
+                DeviceCode = deviceCode,
+                Name = string.IsNullOrWhiteSpace(dto.Name) ? defaultName : dto.Name.Trim(),
+                GroupName = hall.HallName,
+                MacAddress = cleanMac,
+                Type = scrType,
+                Orientation = orient,
+                DeskNumber = deskNum,
+                Resolution = orient == ScreenOrientation.Vertical ? "1080x1920" : "1920x1080",
+                IsOnline = false,
+                CreatedAt = DateTime.UtcNow
+            });
+        }
+        else
+        {
+            existing.Name = string.IsNullOrWhiteSpace(dto.Name) ? defaultName : dto.Name.Trim();
+            existing.GroupName = hall.HallName;
+            existing.Type = scrType;
+            existing.Orientation = orient;
+            existing.DeskNumber = deskNum;
+            if (!string.IsNullOrEmpty(cleanMac)) existing.MacAddress = cleanMac;
+        }
+
+        await _db.SaveChangesAsync();
+        await _hub.Clients.All.SendAsync("ConferenceScreensReload");
+        return Ok(new { success = true, deviceCode, message = $"'{(string.IsNullOrWhiteSpace(dto.Name) ? defaultName : dto.Name.Trim())}' ({deviceCode}) '{hall.HallName}' salonuna eklendi." });
+    }
+
+    /// <summary>
+    /// Salondaki MAC adresi atanmamış boş/varsayılan masa ve kürsü kayıtlarını temizler.
+    /// </summary>
+    [HttpPost("halls/{hallId:guid}/clear-empty")]
+    public async Task<IActionResult> ClearEmptyHallDevices(Guid hallId)
+    {
+        var hall = await _db.Seminars.Include(s => s.Speakers).Include(s => s.LecternConfig).FirstOrDefaultAsync(s => s.Id == hallId);
+        if (hall == null) return NotFound(new { message = "Salon bulunamadı." });
+
+        var deskPrefix = $"KDYS-{hall.HallCode}-DESK-";
+        var deskScreens = await _db.Screens.Where(s => s.DeviceCode.StartsWith(deskPrefix)).ToListAsync();
+        int removedCount = 0;
+
+        foreach (var ds in deskScreens)
+        {
+            if (string.IsNullOrWhiteSpace(ds.MacAddress) && !ds.IsOnline)
+            {
+                _db.Screens.Remove(ds);
+                removedCount++;
+            }
+        }
+
+        var remainingDesks = deskScreens.Where(ds => !string.IsNullOrWhiteSpace(ds.MacAddress) || ds.IsOnline).ToList();
+        hall.DeskCount = remainingDesks.Count > 0 ? remainingDesks.Max(x => x.DeskNumber ?? 0) : 0;
+
+        var lecCode = MakeLecternDeviceCode(hall.HallCode);
+        var lecScr = await _db.Screens.FirstOrDefaultAsync(s => s.DeviceCode == lecCode);
+        if (lecScr == null || (string.IsNullOrWhiteSpace(lecScr.MacAddress) && !lecScr.IsOnline))
+        {
+            if (lecScr != null)
+            {
+                _db.Screens.Remove(lecScr);
+                removedCount++;
+            }
+            hall.HasLectern = false;
+        }
+
+        await _db.SaveChangesAsync();
+        return Ok(new { success = true, removedCount, message = $"{hall.HallName} içindeki eşleşmemiş boş kayıtlar temizlendi ({removedCount} kayıt)." });
     }
 
     /// <summary>
@@ -641,6 +798,7 @@ public class ConferenceController : ControllerBase
 
 public record SpeakerUpdateDto(string? FullName, string? Title, string? Institution, string? PhotoUrl, string? DisplayMode = "speaker", string? MediaUrl = null, string? CustomText = null, int ScalePercent = 100);
 public record LecternConfigDto(LecternMode Mode, string? SpeakerName, string? SpeakerTitle, int RemainingMinutes, bool IsTimerRunning, string? CustomTitle, string? MediaUrl = null, int ScalePercent = 100);
-public record CreateHallDto(string HallName, string? HallCode, string? Title, string? Subtitle, int DeskCount = 5, bool HasLectern = true);
+public record CreateHallDto(string HallName, string? HallCode, string? Title, string? Subtitle, int DeskCount = 0, bool HasLectern = false);
 public record UpdateHallDto(string? HallName, string? Title, string? Subtitle);
 public record ToggleLecternDto(bool Enabled);
+public record RegisterHallDeviceDto(string Role, string? MacAddress, string? Name, string? Orientation = "Horizontal");

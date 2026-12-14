@@ -710,6 +710,14 @@ app.whenReady().then(() => {
   createMainWindow();
   try {
     globalShortcut.register('F11', () => toggleWindowFullscreen());
+    globalShortcut.register('CommandOrControl+Shift+A', () => {
+      if (mainWindow) {
+        applyKioskLockState(false);
+        mainWindow.setFullScreen(false);
+        mainWindow.loadFile(path.join(__dirname, 'launcher.html'));
+        mainWindow.focus();
+      }
+    });
   } catch (e) {}
 
   // Yerel sunucudan otomatik istemci güncelleme kontrolü (açılıştan 20 sn sonra ve her 15 dk'da bir)

@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Text.RegularExpressions;
 using Kdys.Api.Data;
 using Kdys.Api.Hubs;
 using Microsoft.AspNetCore.Mvc;
@@ -21,6 +23,7 @@ public class LiveStreamController : ControllerBase
     private readonly KdysDbContext _db;
 
     private static readonly ConcurrentDictionary<string, LiveStreamChannelState> _channels = new();
+    private static readonly ConcurrentDictionary<string, (string HlsUrl, DateTime CachedAtUtc)> _hlsCache = new();
 
     public LiveStreamController(IHubContext<ScreenHub> hub, KdysDbContext db)
     {
@@ -192,6 +195,131 @@ public class LiveStreamController : ControllerBase
         }
 
         return File(state.LatestFrameBytes, "image/jpeg");
+    }
+
+    /// <summary>
+    /// YouTube canlı yayınından gerçek 1080p / 720p HLS (.m3u8) akış adresini yt-dlp ile çözer ve 15 dk önbellekler.
+    /// Google TV native VideoView oynatıcısı bu adresle sıfır reklam, sıfır küçülme ve cam gibi 1080p Full HD oynatır.
+    /// </summary>
+    [HttpGet("resolve-hls")]
+    public async Task<IActionResult> ResolveYoutubeHls([FromQuery] string videoId)
+    {
+        var cleanId = (videoId ?? "").Trim();
+        if (!Regex.IsMatch(cleanId, @"^[a-zA-Z0-9_-]{6,20}$"))
+            return BadRequest(new { ok = false, message = "Geçersiz YouTube video ID." });
+
+        if (_hlsCache.TryGetValue(cleanId, out var cached) &&
+            (DateTime.UtcNow - cached.CachedAtUtc).TotalMinutes < 15 &&
+            !string.IsNullOrWhiteSpace(cached.HlsUrl))
+        {
+            return Ok(new { ok = true, hlsUrl = cached.HlsUrl, cached = true });
+        }
+
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = "yt-dlp",
+                Arguments = $"--no-warnings --no-playlist --extractor-args \"youtube:player_client=ios,android,web\" -g -f \"96/95/94/best[height<=1080][protocol^=m3u8]/best[height<=1080]/best\" \"https://www.youtube.com/watch?v={cleanId}\"",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+
+            using var proc = Process.Start(psi);
+            if (proc == null) return Ok(new { ok = false, message = "yt-dlp başlatılamadı." });
+
+            var stdoutTask = proc.StandardOutput.ReadToEndAsync();
+            var stderrTask = proc.StandardError.ReadToEndAsync();
+
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            try
+            {
+                await proc.WaitForExitAsync(cts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                try { proc.Kill(true); } catch { }
+                return Ok(new { ok = false, message = "HLS çözümleme zaman aşımına uğradı." });
+            }
+
+            var stdout = (await stdoutTask).Trim();
+            var firstUrl = stdout
+                .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => s.Trim())
+                .FirstOrDefault(s => s.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || s.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+
+            if (!string.IsNullOrWhiteSpace(firstUrl))
+            {
+                _hlsCache[cleanId] = (firstUrl, DateTime.UtcNow);
+                return Ok(new { ok = true, hlsUrl = firstUrl, cached = false });
+            }
+
+            var stderr = (await stderrTask).Trim();
+            return Ok(new { ok = false, message = string.IsNullOrWhiteSpace(stderr) ? "HLS akışı bulunamadı." : stderr });
+        }
+        catch (Exception ex)
+        {
+            return Ok(new { ok = false, message = ex.Message });
+        }
+    }
+
+    private static readonly HttpClient _proxyHttp = new() { Timeout = TimeSpan.FromSeconds(20) };
+
+    /// <summary>
+    /// Tarayıcı önizlemesinde (hls.js) CORS engeli olmadan HLS (.m3u8) manifest ve segmentlerini aktarır.
+    /// </summary>
+    [HttpGet("hls-proxy")]
+    public async Task<IActionResult> ProxyHls([FromQuery] string url)
+    {
+        if (string.IsNullOrWhiteSpace(url) ||
+            !(url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
+        {
+            return BadRequest("Geçersiz akış adresi.");
+        }
+
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            req.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36");
+            using var resp = await _proxyHttp.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
+            if (!resp.IsSuccessStatusCode)
+                return StatusCode((int)resp.StatusCode);
+
+            var contentType = resp.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
+            var isManifest = url.Contains(".m3u8", StringComparison.OrdinalIgnoreCase) ||
+                             contentType.Contains("mpegurl", StringComparison.OrdinalIgnoreCase);
+
+            if (isManifest)
+            {
+                var text = await resp.Content.ReadAsStringAsync();
+                var baseUri = new Uri(url);
+                var lines = text.Split('\n');
+                var rewritten = new List<string>(lines.Length);
+                foreach (var rawLine in lines)
+                {
+                    var line = rawLine.TrimEnd('\r');
+                    if (string.IsNullOrWhiteSpace(line) || line.StartsWith("#"))
+                    {
+                        rewritten.Add(line);
+                    }
+                    else
+                    {
+                        var absUrl = Uri.TryCreate(baseUri, line, out var resolved) ? resolved.ToString() : line;
+                        rewritten.Add($"/api/livestream/hls-proxy?url={Uri.EscapeDataString(absUrl)}");
+                    }
+                }
+                return Content(string.Join("\n", rewritten), "application/vnd.apple.mpegurl");
+            }
+
+            var bytes = await resp.Content.ReadAsByteArrayAsync();
+            return File(bytes, contentType);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(502, ex.Message);
+        }
     }
 
     private static string NormalizeId(string raw)

@@ -64,3 +64,27 @@ public class Screen
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
+
+/// <summary>
+/// Ekran Grubu (Veritabanından seçilebilir ve aynı gruptaki ekranlar saat tabanlı senkronize oynayabilir).
+/// </summary>
+public class ScreenGroup
+{
+    [Key]
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    [Required]
+    [MaxLength(100)]
+    public string Name { get; set; } = string.Empty;
+
+    [MaxLength(300)]
+    public string Description { get; set; } = string.Empty;
+
+    public bool IsSynchronized { get; set; } = true;
+
+    public long SyncEpochMs { get; set; } = 0;
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+}

@@ -10,6 +10,7 @@ public class KdysDbContext : DbContext
     }
 
     public DbSet<Screen> Screens => Set<Screen>();
+    public DbSet<ScreenGroup> ScreenGroups => Set<ScreenGroup>();
     public DbSet<Seminar> Seminars => Set<Seminar>();
     public DbSet<Speaker> Speakers => Set<Speaker>();
     public DbSet<LecternConfig> LecternConfigs => Set<LecternConfig>();
@@ -28,6 +29,11 @@ public class KdysDbContext : DbContext
         // Ekran Cihaz Kodu tekil olmalı
         modelBuilder.Entity<Screen>()
             .HasIndex(s => s.DeviceCode)
+            .IsUnique();
+
+        // Ekran Grup Adı tekil olmalı
+        modelBuilder.Entity<ScreenGroup>()
+            .HasIndex(g => g.Name)
             .IsUnique();
 
         // Kullanıcı Adına göre indeks (Tekil)

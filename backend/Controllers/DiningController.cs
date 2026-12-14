@@ -39,6 +39,8 @@ public class DiningController : ControllerBase
     public async Task<IActionResult> GetDiningScreenData([FromQuery] string deviceCode = "KDYS-DINE-01", [FromQuery] string? refDate = null)
     {
         var screen = await _db.Screens.FirstOrDefaultAsync(s => s.DeviceCode == deviceCode);
+        var grpName = (screen?.GroupName ?? "Genel").Trim();
+        var screenGroup = await _db.ScreenGroups.FirstOrDefaultAsync(g => g.Name == grpName);
         var config = await _db.DiningScreenConfigs.FirstOrDefaultAsync() ?? new DiningScreenConfig();
 
         var nowTurkey = TimeZoneInfo.ConvertTimeFromUtc(
@@ -189,6 +191,55 @@ public class DiningController : ControllerBase
             });
         }
 
+        // Bölünmüş ekran (bugünden itibaren N gün) için bugünden başlayarak 14 günlük (sonraki haftayı da kapsayan) menü listesi
+        var upcomingStart = weekBaseDate;
+        var upcomingEnd = weekBaseDate.AddDays(13);
+        var rawUpcomingMenus = await _db.DailyMenus
+            .Where(m => m.MenuDate >= upcomingStart && m.MenuDate <= upcomingEnd)
+            .ToDictionaryAsync(m => m.MenuDate);
+
+        var upcomingMenus = new List<object>();
+        for (int i = 0; i < 14; i++)
+        {
+            var dayDate = upcomingStart.AddDays(i);
+            var dayMenu = rawUpcomingMenus.GetValueOrDefault(dayDate);
+
+            string breakfastText = "--";
+            string lunchText = "--";
+            string dinnerText = "--";
+
+            if (dayMenu != null)
+            {
+                breakfastText = SummarizeMeal(dayMenu.BreakfastItemsJson);
+                if (!string.IsNullOrWhiteSpace(dayMenu.LunchItemsJson) && dayMenu.LunchItemsJson != "[]")
+                {
+                    lunchText = SummarizeMeal(dayMenu.LunchItemsJson);
+                }
+                else
+                {
+                    var lunchItemsList = new List<string>();
+                    if (!string.IsNullOrWhiteSpace(dayMenu.Soup)) lunchItemsList.Add(dayMenu.Soup);
+                    if (!string.IsNullOrWhiteSpace(dayMenu.MainDish)) lunchItemsList.Add(dayMenu.MainDish);
+                    if (!string.IsNullOrWhiteSpace(dayMenu.SideDish)) lunchItemsList.Add(dayMenu.SideDish);
+                    if (!string.IsNullOrWhiteSpace(dayMenu.DessertOrFruit)) lunchItemsList.Add(dayMenu.DessertOrFruit);
+                    if (lunchItemsList.Count > 0) lunchText = string.Join(" / ", lunchItemsList);
+                }
+                dinnerText = SummarizeMeal(dayMenu.DinnerItemsJson);
+            }
+
+            upcomingMenus.Add(new
+            {
+                date = dayDate.ToString("yyyy-MM-dd"),
+                dayName = dayDate.ToString("dddd", trCulture),
+                menuDate = dayDate.ToString("dd MMM dddd", trCulture),
+                breakfast = breakfastText,
+                lunch = lunchText,
+                dinner = dinnerText,
+                mainDish = lunchText != "--" ? lunchText : (dinnerText != "--" ? dinnerText : breakfastText),
+                hasMenu = dayMenu != null
+            });
+        }
+
         var announcements = await _db.Announcements
             .Where(a => a.IsActive && (a.TargetGroup == "Tümü" || a.TargetGroup == "Yemekhane"))
             .OrderByDescending(a => a.Priority)
@@ -229,6 +280,13 @@ public class DiningController : ControllerBase
                 seminarProgramsJson = config.SeminarProgramsJson ?? "[]"
             },
             currentServerTime = nowTurkey.ToString("yyyy-MM-dd HH:mm:ss"),
+            serverNowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            screenGroup = screenGroup == null ? new { name = grpName, isSynchronized = true, syncEpochMs = 0L } : new
+            {
+                name = screenGroup.Name,
+                isSynchronized = screenGroup.IsSynchronized,
+                syncEpochMs = screenGroup.SyncEpochMs
+            },
             screenProfile = screen == null ? null : new
             {
                 id = screen.Id,
@@ -242,6 +300,7 @@ public class DiningController : ControllerBase
             activeMeal = activeMealPkg,
             nextMeals = new[] { next1MealPkg, next2MealPkg },
             weeklyMenus,
+            upcomingMenus,
             announcements
         });
     }

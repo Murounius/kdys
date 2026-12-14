@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Kdys.Api.Data;
 using Kdys.Api.Hubs;
 using Microsoft.AspNetCore.Mvc;
@@ -10,6 +11,9 @@ namespace Kdys.Api.Controllers;
 [Route("api/[controller]")]
 public class MediaCenterController : ControllerBase
 {
+    private static readonly object _folderLock = new();
+    private static readonly string[] DefaultFolders = { "Arka Plan", "Açılış Programı", "Kürsü" };
+
     private readonly KdysDbContext _db;
     private readonly IHubContext<ScreenHub> _hub;
     private readonly IConfiguration _config;
@@ -39,6 +43,7 @@ public class MediaCenterController : ControllerBase
             Directory.CreateDirectory(storageBase);
         }
 
+        var meta = ReadFolderMetadata(storageBase);
         var files = new List<object>();
         var allowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -63,6 +68,8 @@ public class MediaCenterController : ControllerBase
                 var relPath = Path.GetRelativePath(storageBase, file.FullName).Replace('\\', '/');
                 var mediaUrl = $"/media/{relPath}";
 
+                meta.FileMap.TryGetValue(mediaUrl, out var vFolder);
+
                 files.Add(new
                 {
                     fileName = file.Name,
@@ -71,7 +78,8 @@ public class MediaCenterController : ControllerBase
                     fileSizeFormatted = FormatFileSize(file.Length),
                     fileType = isVideo ? "video" : "image",
                     lastModified = file.LastWriteTimeUtc,
-                    folder = Path.GetDirectoryName(relPath)?.Replace('\\', '/') ?? "root"
+                    folder = Path.GetDirectoryName(relPath)?.Replace('\\', '/') ?? "root",
+                    virtualFolder = string.IsNullOrWhiteSpace(vFolder) ? "" : vFolder
                 });
             }
         }
@@ -85,10 +93,158 @@ public class MediaCenterController : ControllerBase
     }
 
     /// <summary>
+    /// Sanal klasör listesini ve içlerindeki dosya sayılarını döndürür
+    /// </summary>
+    [HttpGet("folders")]
+    public IActionResult GetFolders()
+    {
+        var storageBase = _config["Storage:BasePath"] ?? "/var/kdys/media";
+        if (!Directory.Exists(storageBase)) Directory.CreateDirectory(storageBase);
+
+        var meta = ReadFolderMetadata(storageBase);
+        var existingUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var allowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".jpg", ".jpeg", ".png", ".webp", ".gif", ".mp4", ".webm", ".mkv"
+        };
+
+        try
+        {
+            foreach (var file in new DirectoryInfo(storageBase).GetFiles("*.*", SearchOption.AllDirectories))
+            {
+                if (!allowedExtensions.Contains(file.Extension)) continue;
+                var relPath = Path.GetRelativePath(storageBase, file.FullName).Replace('\\', '/');
+                existingUrls.Add($"/media/{relPath}");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Klasör dosya sayısı hesaplanamadı.");
+        }
+
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var kv in meta.FileMap)
+        {
+            if (existingUrls.Contains(kv.Key) && !string.IsNullOrWhiteSpace(kv.Value))
+            {
+                counts[kv.Value] = counts.GetValueOrDefault(kv.Value) + 1;
+            }
+        }
+
+        var result = meta.Folders.Select(name => new
+        {
+            name,
+            count = counts.GetValueOrDefault(name)
+        }).ToList();
+
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Yeni sanal klasör oluşturur
+    /// </summary>
+    [HttpPost("folders")]
+    public IActionResult CreateFolder([FromBody] CreateFolderRequest req)
+    {
+        var name = (req?.Name ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(name))
+            return BadRequest(new { success = false, message = "Klasör adı boş olamaz." });
+        if (name.Length > 60)
+            name = name[..60];
+
+        var storageBase = _config["Storage:BasePath"] ?? "/var/kdys/media";
+        if (!Directory.Exists(storageBase)) Directory.CreateDirectory(storageBase);
+
+        lock (_folderLock)
+        {
+            var meta = ReadFolderMetadataUnsafe(storageBase);
+            if (!meta.Folders.Any(f => string.Equals(f, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                meta.Folders.Add(name);
+                WriteFolderMetadataUnsafe(storageBase, meta);
+            }
+        }
+
+        return Ok(new { success = true, name, message = $"'{name}' klasörü oluşturuldu." });
+    }
+
+    /// <summary>
+    /// Sanal klasörü siler (dosyalar silinmez, kök dizine döner)
+    /// </summary>
+    [HttpDelete("folders")]
+    public IActionResult DeleteFolder([FromQuery] string name)
+    {
+        var target = (name ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(target))
+            return BadRequest(new { success = false, message = "Klasör adı belirtilmedi." });
+
+        var storageBase = _config["Storage:BasePath"] ?? "/var/kdys/media";
+        if (!Directory.Exists(storageBase)) Directory.CreateDirectory(storageBase);
+
+        lock (_folderLock)
+        {
+            var meta = ReadFolderMetadataUnsafe(storageBase);
+            meta.Folders.RemoveAll(f => string.Equals(f, target, StringComparison.OrdinalIgnoreCase));
+            var keysToClear = meta.FileMap
+                .Where(kv => string.Equals(kv.Value, target, StringComparison.OrdinalIgnoreCase))
+                .Select(kv => kv.Key)
+                .ToList();
+            foreach (var k in keysToClear) meta.FileMap.Remove(k);
+            WriteFolderMetadataUnsafe(storageBase, meta);
+        }
+
+        return Ok(new { success = true, message = $"'{target}' klasörü kaldırıldı." });
+    }
+
+    /// <summary>
+    /// Seçilen medya dosyalarını hedef sanal klasöre (veya kök dizine) taşır
+    /// </summary>
+    [HttpPost("move")]
+    public IActionResult MoveFiles([FromBody] MoveMediaRequest req)
+    {
+        if (req?.Urls == null || req.Urls.Count == 0)
+            return BadRequest(new { success = false, message = "Taşınacak dosya seçilmedi." });
+
+        var targetFolder = (req.Folder ?? string.Empty).Trim();
+        var storageBase = _config["Storage:BasePath"] ?? "/var/kdys/media";
+        if (!Directory.Exists(storageBase)) Directory.CreateDirectory(storageBase);
+
+        lock (_folderLock)
+        {
+            var meta = ReadFolderMetadataUnsafe(storageBase);
+            if (!string.IsNullOrWhiteSpace(targetFolder) &&
+                !meta.Folders.Any(f => string.Equals(f, targetFolder, StringComparison.OrdinalIgnoreCase)))
+            {
+                meta.Folders.Add(targetFolder);
+            }
+
+            foreach (var u in req.Urls)
+            {
+                if (string.IsNullOrWhiteSpace(u)) continue;
+                if (string.IsNullOrWhiteSpace(targetFolder))
+                    meta.FileMap.Remove(u);
+                else
+                    meta.FileMap[u] = targetFolder;
+            }
+            WriteFolderMetadataUnsafe(storageBase, meta);
+        }
+
+        return Ok(new
+        {
+            success = true,
+            message = string.IsNullOrWhiteSpace(targetFolder)
+                ? $"{req.Urls.Count} dosya ana dizine taşındı."
+                : $"{req.Urls.Count} dosya '{targetFolder}' klasörüne taşındı."
+        });
+    }
+
+    /// <summary>
     /// Bilgisayardan Medya Merkezine dosya yükleme (/var/kdys/media/uploads/)
     /// </summary>
     [HttpPost("upload")]
-    public async Task<IActionResult> UploadMedia([FromForm] IFormFile file)
+    [RequestSizeLimit(524_288_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 524_288_000)]
+    public async Task<IActionResult> UploadMedia([FromForm] IFormFile file, [FromForm] string? folder = null)
     {
         if (file == null || file.Length == 0)
             return BadRequest(new { success = false, message = "Lütfen bir dosya seçiniz." });
@@ -128,6 +284,19 @@ public class MediaCenterController : ControllerBase
 
         var relUrl = $"/media/uploads/{uniqueName}";
         var isVideo = ext == ".mp4" || ext == ".webm";
+        var targetFolder = (folder ?? string.Empty).Trim();
+
+        if (!string.IsNullOrWhiteSpace(targetFolder))
+        {
+            lock (_folderLock)
+            {
+                var meta = ReadFolderMetadataUnsafe(storageBase);
+                if (!meta.Folders.Any(f => string.Equals(f, targetFolder, StringComparison.OrdinalIgnoreCase)))
+                    meta.Folders.Add(targetFolder);
+                meta.FileMap[relUrl] = targetFolder;
+                WriteFolderMetadataUnsafe(storageBase, meta);
+            }
+        }
 
         return Ok(new
         {
@@ -135,6 +304,7 @@ public class MediaCenterController : ControllerBase
             url = relUrl,
             fileName = uniqueName,
             fileType = isVideo ? "video" : "image",
+            virtualFolder = targetFolder,
             message = "Dosya başarıyla yüklendi."
         });
     }
@@ -157,6 +327,12 @@ public class MediaCenterController : ControllerBase
             try
             {
                 System.IO.File.Delete(fullPath);
+                lock (_folderLock)
+                {
+                    var meta = ReadFolderMetadataUnsafe(storageBase);
+                    if (meta.FileMap.Remove(url))
+                        WriteFolderMetadataUnsafe(storageBase, meta);
+                }
                 return Ok(new { success = true, message = "Dosya silindi." });
             }
             catch (Exception ex)
@@ -285,6 +461,56 @@ public class MediaCenterController : ControllerBase
         return Ok(new { success = true, message = "Zorunlu yayın sonlandırıldı, ekranlar normal yayına döndü." });
     }
 
+    private static string GetFolderMetaPath(string storageBase) =>
+        Path.Combine(storageBase, ".kdys-media-folders.json");
+
+    private static MediaFolderMetadata ReadFolderMetadata(string storageBase)
+    {
+        lock (_folderLock)
+        {
+            return ReadFolderMetadataUnsafe(storageBase);
+        }
+    }
+
+    private static MediaFolderMetadata ReadFolderMetadataUnsafe(string storageBase)
+    {
+        var path = GetFolderMetaPath(storageBase);
+        if (System.IO.File.Exists(path))
+        {
+            try
+            {
+                var json = System.IO.File.ReadAllText(path);
+                var parsed = JsonSerializer.Deserialize<MediaFolderMetadata>(json);
+                if (parsed != null)
+                {
+                    parsed.Folders ??= new List<string>();
+                    parsed.FileMap ??= new Dictionary<string, string>();
+                    return parsed;
+                }
+            }
+            catch { }
+        }
+
+        var initial = new MediaFolderMetadata
+        {
+            Folders = new List<string>(DefaultFolders),
+            FileMap = new Dictionary<string, string>()
+        };
+        WriteFolderMetadataUnsafe(storageBase, initial);
+        return initial;
+    }
+
+    private static void WriteFolderMetadataUnsafe(string storageBase, MediaFolderMetadata meta)
+    {
+        try
+        {
+            var path = GetFolderMetaPath(storageBase);
+            var json = JsonSerializer.Serialize(meta, new JsonSerializerOptions { WriteIndented = true });
+            System.IO.File.WriteAllText(path, json);
+        }
+        catch { }
+    }
+
     private static string FormatFileSize(long bytes)
     {
         string[] sizes = { "B", "KB", "MB", "GB", "TB" };
@@ -311,4 +537,21 @@ public class BroadcastRequest
 public class CancelBroadcastRequest
 {
     public string Target { get; set; } = "ALL";
+}
+
+public class MediaFolderMetadata
+{
+    public List<string> Folders { get; set; } = new();
+    public Dictionary<string, string> FileMap { get; set; } = new();
+}
+
+public class CreateFolderRequest
+{
+    public string Name { get; set; } = string.Empty;
+}
+
+public class MoveMediaRequest
+{
+    public List<string> Urls { get; set; } = new();
+    public string? Folder { get; set; }
 }

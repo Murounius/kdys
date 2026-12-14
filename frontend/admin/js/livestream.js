@@ -114,7 +114,8 @@ function getSelectedLiveTargetCodes() {
 function getLiveShowModeSettings() {
   const mode = document.getElementById('liveBroadcastMode')?.value === 'in_loop' ? 'in_loop' : 'fullscreen';
   const dur = Math.max(10, parseInt(document.getElementById('liveSlideDuration')?.value, 10) || 60);
-  return { liveShowMode: mode, liveLoopDuration: dur };
+  const frameless = document.getElementById('liveFramelessSel')?.value !== 'false';
+  return { liveShowMode: mode, liveLoopDuration: dur, liveFrameless: frameless };
 }
 
 async function afterLiveTargetsChanged() {
@@ -175,7 +176,7 @@ async function stopLiveOnSelectedTargets() {
   await afterLiveTargetsChanged();
 }
 
-async function publishYoutubeLinkToTargets() {
+async function publishYoutubeLinkToTargets(appendMode = false) {
   const url = (document.getElementById('youtubeQuickUrl').value || '').trim();
   if (!/^https?:\/\//i.test(url)) {
     showToast('Lütfen geçerli bir canlı yayın linki yapıştırın.', 'error');
@@ -191,14 +192,44 @@ async function publishYoutubeLinkToTargets() {
     return;
   }
   const title = (document.getElementById('liveChannelTitle').value || 'Canlı Yayın').trim();
-  const r = await patchScreenProfiles(codes, {
-    liveEnabled: true,
-    liveSourceType: 'youtube',
-    liveStreamYoutubeUrl: url,
-    liveTitle: title,
-    ...getLiveShowModeSettings()
-  });
-  showToast(`Canlı yayın ${r.ok} ekranda başlatıldı${r.fail ? ` (${r.fail} ekranda hata)` : ''}.`, r.ok > 0 ? 'success' : 'error');
+  const settings = getLiveShowModeSettings();
+  const newEntry = {
+    id: 'ls_' + Date.now(),
+    title,
+    sourceType: 'youtube',
+    url,
+    channel: '',
+    durationSeconds: settings.liveLoopDuration,
+    frameless: settings.liveFrameless
+  };
+
+  let ok = 0, fail = 0;
+  for (const code of codes) {
+    const sc = (AppState.screens || []).find(s => s.deviceCode === code);
+    const curCfg = sc ? getDefaultScreenBehaviorProfile(sc) : {};
+    const existingList = appendMode ? getNormalizedLiveStreams(curCfg) : [];
+    existingList.push({ ...newEntry, id: 'ls_' + Date.now() + '_' + Math.floor(Math.random() * 1000) });
+    const first = existingList[0];
+    const r = await patchScreenProfiles([code], {
+      liveEnabled: true,
+      liveSourceType: first.sourceType,
+      liveStreamYoutubeUrl: first.url,
+      liveStreamChannel: first.channel,
+      liveTitle: first.title,
+      liveShowMode: appendMode ? 'in_loop' : settings.liveShowMode,
+      liveLoopDuration: first.durationSeconds,
+      liveFrameless: first.frameless,
+      liveStreams: existingList
+    });
+    ok += r.ok;
+    fail += r.fail;
+  }
+  showToast(
+    appendMode
+      ? `"${title}" yayını ${ok} ekranın döngü listesine eklendi.`
+      : `Canlı yayın ${ok} ekranda başlatıldı${fail ? ` (${fail} ekranda hata)` : ''}.`,
+    ok > 0 ? 'success' : 'error'
+  );
   await afterLiveTargetsChanged();
 }
 
@@ -398,7 +429,7 @@ function drawCurrentFrameToCanvas() {
     }
   }
 
-  const maxW = 1280;
+  const maxW = 1920;
   const scale = sw > maxW ? (maxW / sw) : 1;
   const outW = Math.max(64, Math.round((sw * scale) / 2) * 2);
   const outH = Math.max(64, Math.round((sh * scale) / 2) * 2);
@@ -528,6 +559,16 @@ async function createOfferForViewer(viewerId, streamId) {
   try {
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
+    pc.getSenders().forEach(sender => {
+      if (sender.track && sender.track.kind === 'video' && typeof sender.getParameters === 'function') {
+        try {
+          const params = sender.getParameters();
+          if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
+          params.encodings[0].maxBitrate = 4500000;
+          sender.setParameters(params).catch(() => {});
+        } catch (ex) {}
+      }
+    });
     await LiveCapture.hubConn.invoke('SendRtcOffer', viewerId, streamId, JSON.stringify(offer));
     updateLiveMetricsText();
   } catch (e) {}
@@ -601,6 +642,15 @@ async function startLiveBroadcast() {
     liveSourceType: 'channel',
     liveStreamChannel: streamId,
     liveTitle: title,
+    liveStreams: [{
+      id: 'ls_ch_' + Date.now(),
+      title,
+      sourceType: 'channel',
+      url: '',
+      channel: streamId,
+      durationSeconds: showSettings.liveLoopDuration,
+      frameless: showSettings.liveFrameless
+    }],
     ...showSettings
   });
   await afterLiveTargetsChanged();
@@ -637,7 +687,7 @@ async function pushFallbackJpegFrame(streamId) {
 
   LiveCapture.sendingFrame = true;
   try {
-    const quality = parseFloat(document.getElementById('liveQualitySelect')?.value || '0.72');
+    const quality = parseFloat(document.getElementById('liveQualitySelect')?.value || '0.84');
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
     if (blob) {
       await fetch(`${apiBase}/api/livestream/frame/${encodeURIComponent(streamId)}?w=${canvas.width}&h=${canvas.height}`, {
@@ -693,7 +743,7 @@ async function stopLiveBroadcast() {
     return cfg.liveEnabled && cfg.liveSourceType === 'channel' && (cfg.liveStreamChannel || 'canli-1') === streamId;
   }).map(s => s.deviceCode);
   if (channelScreens.length > 0) {
-    await patchScreenProfiles(channelScreens, { liveEnabled: false });
+    await patchScreenProfiles(channelScreens, { liveEnabled: false, liveStreams: [] });
   }
   LiveCapture.activeTargets = [];
   await afterLiveTargetsChanged();
@@ -713,6 +763,7 @@ async function addCurrentLiveChannelToSlides() {
     html: '',
     streamId,
     durationSeconds: dur,
+    frameless: document.getElementById('liveFramelessSel')?.value !== 'false',
     isActive: true,
     scheduleMode: 'always',
     startDate: '',
@@ -745,6 +796,7 @@ async function addYoutubeLinkAsSlide() {
     html: `<iframe src="${embedUrl}" style="width:100%;height:100%;border:none;" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>`,
     streamId: '',
     durationSeconds: dur,
+    frameless: document.getElementById('liveFramelessSel')?.value !== 'false',
     isActive: true,
     scheduleMode: 'always',
     startDate: '',

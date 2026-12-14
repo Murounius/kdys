@@ -36,11 +36,87 @@ public class ScreensController : ControllerBase
         return dir;
     }
 
+    private static readonly ConcurrentDictionary<string, ScreenLiveTelemetry> _liveTelemetry = new(StringComparer.OrdinalIgnoreCase);
+
     [HttpGet]
     public async Task<IActionResult> GetAllScreens()
     {
         var screens = await _db.Screens.OrderBy(s => s.GroupName).ThenBy(s => s.Name).ToListAsync();
-        return Ok(screens);
+        var cutoff = DateTime.UtcNow.AddSeconds(-75);
+        bool dirty = false;
+
+        var result = new List<object>();
+        foreach (var s in screens)
+        {
+            var tel = _liveTelemetry.TryGetValue(s.DeviceCode, out var t) ? t : null;
+            var latestSignal = s.LastHeartbeat ?? DateTime.MinValue;
+            if (tel != null && tel.ReportedAtUtc > latestSignal) latestSignal = tel.ReportedAtUtc;
+
+            var actuallyOnline = latestSignal >= cutoff;
+            if (s.IsOnline != actuallyOnline)
+            {
+                s.IsOnline = actuallyOnline;
+                dirty = true;
+            }
+
+            result.Add(new
+            {
+                id = s.Id,
+                deviceCode = s.DeviceCode,
+                name = s.Name,
+                groupName = s.GroupName,
+                type = s.Type.ToString(),
+                orientation = s.Orientation.ToString(),
+                macAddress = s.MacAddress,
+                ipAddress = s.IpAddress,
+                resolution = s.Resolution,
+                isOnline = actuallyOnline,
+                lastSeenUtc = latestSignal,
+                currentConfigJson = s.CurrentConfigJson,
+                liveStatus = tel != null && actuallyOnline ? new
+                {
+                    currentSlide = tel.CurrentSlide,
+                    playbackEngine = tel.PlaybackEngine,
+                    lastError = tel.LastError,
+                    reportedAtUtc = tel.ReportedAtUtc
+                } : null
+            });
+        }
+
+        if (dirty)
+        {
+            try { await _db.SaveChangesAsync(); } catch { }
+        }
+
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Açık ekranın anlık durumunu (hangi slayt oynuyor, hangi motor, hata var mı) ve canlı kalp atışını kaydeder.
+    /// </summary>
+    [HttpPost("{deviceCode}/telemetry")]
+    public async Task<IActionResult> ReportScreenTelemetry(string deviceCode, [FromBody] ScreenTelemetryRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(deviceCode) || req == null) return BadRequest();
+        if (req.IsPreview) return Ok(new { ok = true }); // Tarayıcı önizlemesi gerçek TV'yi çevrimiçi yapmaz!
+
+        var now = DateTime.UtcNow;
+        _liveTelemetry[deviceCode.Trim()] = new ScreenLiveTelemetry
+        {
+            CurrentSlide = (req.CurrentSlide ?? "").Trim(),
+            PlaybackEngine = (req.PlaybackEngine ?? "").Trim(),
+            LastError = (req.LastError ?? "").Trim(),
+            ReportedAtUtc = now
+        };
+
+        var screen = await _db.Screens.FirstOrDefaultAsync(s => s.DeviceCode == deviceCode);
+        if (screen != null)
+        {
+            screen.IsOnline = true;
+            screen.LastHeartbeat = now;
+            await _db.SaveChangesAsync();
+        }
+        return Ok(new { ok = true });
     }
 
     [HttpGet("{deviceCode}")]
@@ -82,30 +158,42 @@ public class ScreensController : ControllerBase
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? request.IpAddress ?? "Bilinmiyor";
         var cleanMac = request.MacAddress?.Trim().ToUpper();
 
-        // 1. ÖNCE MAC ADRESİNE GÖRE KONTROL ET (MAC Eşleştirme Modu Önceliklidir)
         Screen? screen = null;
-        if (!string.IsNullOrWhiteSpace(cleanMac))
+
+        // 1. Eğer URL (?device=KOD) / tarayıcı önizlemesi veya acil sabit kod zorlandıysa ÖNCE DeviceCode ile bul
+        if (request.ForceDeviceCode && !string.IsNullOrWhiteSpace(request.DeviceCode))
+        {
+            var codeUpper = request.DeviceCode.Trim().ToUpper();
+            screen = await _db.Screens.FirstOrDefaultAsync(s => s.DeviceCode.ToUpper() == codeUpper);
+        }
+
+        // 2. Normal Kiosk MAC Eşleştirme (MAC Adresi Önceliklidir)
+        if (screen == null && !string.IsNullOrWhiteSpace(cleanMac))
         {
             screen = await _db.Screens.FirstOrDefaultAsync(s => s.MacAddress != null && s.MacAddress.ToUpper() == cleanMac);
         }
 
-        // 2. MAC ile eşleşmediyse ve Acil Durum Sabit Cihaz Kodu (?device=...) zorunlu kılınmışsa veya MAC hiç yoksa DeviceCode ile bul
-        if (screen == null && !string.IsNullOrWhiteSpace(request.DeviceCode) && (request.ForceDeviceCode || string.IsNullOrWhiteSpace(cleanMac)))
+        // 3. MAC ile eşleşmediyse ve MAC boşsa DeviceCode ile bul
+        if (screen == null && !string.IsNullOrWhiteSpace(request.DeviceCode) && string.IsNullOrWhiteSpace(cleanMac))
         {
-            screen = await _db.Screens.FirstOrDefaultAsync(s => s.DeviceCode == request.DeviceCode);
+            var codeUpper = request.DeviceCode.Trim().ToUpper();
+            screen = await _db.Screens.FirstOrDefaultAsync(s => s.DeviceCode.ToUpper() == codeUpper);
         }
 
         if (screen != null)
         {
-            screen.LastHeartbeat = DateTime.UtcNow;
-            screen.IsOnline = true;
-            if (!string.IsNullOrWhiteSpace(cleanMac) && string.IsNullOrWhiteSpace(screen.MacAddress))
+            if (!request.IsPreview)
             {
-                screen.MacAddress = cleanMac;
+                screen.LastHeartbeat = DateTime.UtcNow;
+                screen.IsOnline = true;
+                if (!string.IsNullOrWhiteSpace(cleanMac) && string.IsNullOrWhiteSpace(screen.MacAddress))
+                {
+                    screen.MacAddress = cleanMac;
+                }
+                if (!string.IsNullOrWhiteSpace(ip)) screen.IpAddress = ip;
+                if (!string.IsNullOrWhiteSpace(request.Resolution)) screen.Resolution = request.Resolution;
+                await _db.SaveChangesAsync();
             }
-            if (!string.IsNullOrWhiteSpace(ip)) screen.IpAddress = ip;
-            if (!string.IsNullOrWhiteSpace(request.Resolution)) screen.Resolution = request.Resolution;
-            await _db.SaveChangesAsync();
 
             // Varsa aktif zorunlu yayın kontrolü
             object? activeOverride = null;
@@ -227,6 +315,7 @@ public class ScreensController : ControllerBase
         }
 
         await _db.SaveChangesAsync();
+        await EnsureScreenGroupExistsAsync(existing.GroupName);
 
         // Bekleyen listesinden kaldır
         if (!string.IsNullOrWhiteSpace(request.MacAddress))
@@ -570,6 +659,212 @@ public class ScreensController : ControllerBase
     }
 
     /// <summary>
+    /// Android / Google TV APK güncel sürüm bilgisini döndürür.
+    /// </summary>
+    [HttpGet("android-update")]
+    public IActionResult GetAndroidUpdateInfo()
+    {
+        var metaPath = Path.Combine(GetUpdatesDirectory(), "latest-android.json");
+        if (!System.IO.File.Exists(metaPath))
+            return Ok(new { available = false });
+
+        try
+        {
+            var json = System.IO.File.ReadAllText(metaPath);
+            var info = JsonSerializer.Deserialize<AndroidUpdateMetadata>(json, new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            });
+            if (info == null) return Ok(new { available = false });
+            return Ok(new
+            {
+                available = true,
+                version = info.Version,
+                versionCode = info.VersionCode,
+                fileName = info.FileName,
+                downloadUrl = info.DownloadUrl,
+                fileSizeBytes = info.FileSizeBytes,
+                notes = info.Notes,
+                uploadedAt = info.UploadedAt
+            });
+        }
+        catch
+        {
+            return Ok(new { available = false });
+        }
+    }
+
+    /// <summary>
+    /// Yönetim panelinden yeni Android / Google TV (.apk) dosyasını yükler ve tüm TV'lere bildirir.
+    /// </summary>
+    [HttpPost("upload-android-update")]
+    [RequestSizeLimit(300_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 300_000_000)]
+    public async Task<IActionResult> UploadAndroidUpdate(
+        [FromForm] IFormFile file,
+        [FromForm] string? version = null,
+        [FromForm] int versionCode = 0,
+        [FromForm] string? notes = null)
+    {
+        if (file == null || file.Length == 0)
+            return BadRequest(new { success = false, message = "Lütfen bir .apk dosyası seçin." });
+
+        var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (ext != ".apk")
+            return BadRequest(new { success = false, message = "Yalnızca .apk kurulum dosyaları kabul edilir." });
+
+        var ver = (version ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(ver)) ver = DateTime.UtcNow.ToString("yyyy.MM.dd");
+        if (versionCode <= 0)
+        {
+            // Otomatik artan versionCode hesapla (mevcut + 1 veya en az 11)
+            var existingPath = Path.Combine(GetUpdatesDirectory(), "latest-android.json");
+            int prevCode = 10;
+            if (System.IO.File.Exists(existingPath))
+            {
+                try
+                {
+                    var prev = JsonSerializer.Deserialize<AndroidUpdateMetadata>(System.IO.File.ReadAllText(existingPath), new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    if (prev != null && prev.VersionCode >= 10) prevCode = prev.VersionCode;
+                }
+                catch { }
+            }
+            versionCode = prevCode + 1;
+        }
+
+        var updatesDir = GetUpdatesDirectory();
+        var safeVer = System.Text.RegularExpressions.Regex.Replace(ver, @"[^a-zA-Z0-9._\-]", "_");
+        var fileName = $"KDYS-Android-GoogleTV-v{safeVer}.apk";
+        var fullPath = Path.Combine(updatesDir, fileName);
+
+        using (var fs = new FileStream(fullPath, FileMode.Create))
+        {
+            await file.CopyToAsync(fs);
+        }
+
+        // Sabit indirme yolu olarak da kopyala (kolay erişim için)
+        var latestCopy = Path.Combine(updatesDir, "KDYS-Android-GoogleTV.apk");
+        System.IO.File.Copy(fullPath, latestCopy, true);
+
+        var metadata = new AndroidUpdateMetadata
+        {
+            Version = ver,
+            VersionCode = versionCode,
+            FileName = fileName,
+            DownloadUrl = $"/media/updates/{fileName}",
+            FileSizeBytes = new FileInfo(fullPath).Length,
+            Notes = (notes ?? "").Trim(),
+            UploadedAt = DateTime.UtcNow
+        };
+
+        var metaPath = Path.Combine(updatesDir, "latest-android.json");
+        await System.IO.File.WriteAllTextAsync(metaPath, JsonSerializer.Serialize(metadata, new JsonSerializerOptions { WriteIndented = true }));
+
+        await _hub.Clients.All.SendAsync("AndroidUpdateAvailable", metadata);
+        return Ok(new
+        {
+            success = true,
+            metadata,
+            message = $"Android TV v{ver} (kod: {versionCode}) yüklendi ve tüm Google TV'lere bildirim gönderildi."
+        });
+    }
+
+    /// <summary>
+    /// Güvenlik duvarı / proxy engeline takılmadan JSON Base64 ile Android APK yükler.
+    /// </summary>
+    [HttpPost("upload-android-base64")]
+    [RequestSizeLimit(100_000_000)]
+    public async Task<IActionResult> UploadAndroidUpdateBase64([FromBody] AndroidBase64UploadRequest req)
+    {
+        if (req == null || string.IsNullOrWhiteSpace(req.Base64Data))
+            return BadRequest(new { success = false, message = "APK verisi boş." });
+
+        byte[] bytes;
+        try
+        {
+            var raw = req.Base64Data.Contains(",") ? req.Base64Data.Substring(req.Base64Data.IndexOf(',') + 1) : req.Base64Data;
+            bytes = Convert.FromBase64String(raw);
+        }
+        catch
+        {
+            return BadRequest(new { success = false, message = "Geçersiz APK dosya verisi." });
+        }
+
+        if (bytes.Length == 0)
+            return BadRequest(new { success = false, message = "APK dosyası boş." });
+
+        var ver = (req.Version ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(ver)) ver = DateTime.UtcNow.ToString("yyyy.MM.dd");
+        var versionCode = req.VersionCode;
+        if (versionCode <= 0)
+        {
+            var existingPath = Path.Combine(GetUpdatesDirectory(), "latest-android.json");
+            int prevCode = 10;
+            if (System.IO.File.Exists(existingPath))
+            {
+                try
+                {
+                    var prev = JsonSerializer.Deserialize<AndroidUpdateMetadata>(System.IO.File.ReadAllText(existingPath), new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    if (prev != null && prev.VersionCode >= 10) prevCode = prev.VersionCode;
+                }
+                catch { }
+            }
+            versionCode = prevCode + 1;
+        }
+
+        var updatesDir = GetUpdatesDirectory();
+        var safeVer = System.Text.RegularExpressions.Regex.Replace(ver, @"[^a-zA-Z0-9._\-]", "_");
+        var fileName = $"KDYS-Android-GoogleTV-v{safeVer}.apk";
+        var fullPath = Path.Combine(updatesDir, fileName);
+
+        await System.IO.File.WriteAllBytesAsync(fullPath, bytes);
+        var latestCopy = Path.Combine(updatesDir, "KDYS-Android-GoogleTV.apk");
+        await System.IO.File.WriteAllBytesAsync(latestCopy, bytes);
+
+        var metadata = new AndroidUpdateMetadata
+        {
+            Version = ver,
+            VersionCode = versionCode,
+            FileName = fileName,
+            DownloadUrl = $"/media/updates/{fileName}",
+            FileSizeBytes = bytes.Length,
+            Notes = (req.Notes ?? "").Trim(),
+            UploadedAt = DateTime.UtcNow
+        };
+
+        var metaPath = Path.Combine(updatesDir, "latest-android.json");
+        await System.IO.File.WriteAllTextAsync(metaPath, JsonSerializer.Serialize(metadata, new JsonSerializerOptions { WriteIndented = true }));
+
+        await _hub.Clients.All.SendAsync("AndroidUpdateAvailable", metadata);
+        return Ok(new
+        {
+            success = true,
+            metadata,
+            message = $"Android TV v{ver} (kod: {versionCode}) yüklendi ve tüm Google TV'lere bildirim gönderildi."
+        });
+    }
+
+    /// <summary>
+    /// Tüm Google TV'lerin sunucudaki güncel APK'yı yeniden denetlemesini tetikler.
+    /// </summary>
+    [HttpPost("trigger-android-update")]
+    public async Task<IActionResult> TriggerAndroidUpdateCheck()
+    {
+        var metaPath = Path.Combine(GetUpdatesDirectory(), "latest-android.json");
+        if (!System.IO.File.Exists(metaPath))
+            return NotFound(new { message = "Önce sunucuya bir Android .apk dosyası yükleyin." });
+
+        var json = await System.IO.File.ReadAllTextAsync(metaPath);
+        var metadata = JsonSerializer.Deserialize<AndroidUpdateMetadata>(json, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        });
+
+        await _hub.Clients.All.SendAsync("AndroidUpdateAvailable", metadata);
+        return Ok(new { success = true, message = $"Tüm Google TV'lere v{metadata?.Version} güncelleme sinyali gönderildi." });
+    }
+
+    /// <summary>
     /// Tek bir ekranın adını, grubunu, türünü ve kendi bağımsız davranış/kayan yazı profilini kaydeder.
     /// </summary>
     [HttpPut("by-code/{deviceCode}/config")]
@@ -582,7 +877,11 @@ public class ScreensController : ControllerBase
         }
 
         if (!string.IsNullOrWhiteSpace(req.Name)) screen.Name = req.Name.Trim();
-        if (!string.IsNullOrWhiteSpace(req.GroupName)) screen.GroupName = req.GroupName.Trim();
+        if (!string.IsNullOrWhiteSpace(req.GroupName))
+        {
+            screen.GroupName = req.GroupName.Trim();
+            await EnsureScreenGroupExistsAsync(screen.GroupName);
+        }
         if (req.Type.HasValue) screen.Type = req.Type.Value;
         if (req.Orientation.HasValue) screen.Orientation = req.Orientation.Value;
         if (req.CurrentConfigJson != null) screen.CurrentConfigJson = req.CurrentConfigJson;
@@ -605,6 +904,199 @@ public class ScreensController : ControllerBase
     }
 
     /// <summary>
+    /// Veritabanındaki tüm ekran gruplarını ve üye ekran sayılarını döndürür.
+    /// </summary>
+    [HttpGet("groups")]
+    public async Task<IActionResult> GetScreenGroups()
+    {
+        var groups = await _db.ScreenGroups.OrderBy(g => g.Name).ToListAsync();
+        var screens = await _db.Screens.ToListAsync();
+
+        // Ekranlarda olup ScreenGroups'ta olmayan grup adları varsa otomatik ekle
+        bool added = false;
+        var existingNames = groups.Select(g => g.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var gName in screens.Select(s => s.GroupName).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct())
+        {
+            var trimmed = gName.Trim();
+            if (!existingNames.Contains(trimmed))
+            {
+                var ng = new ScreenGroup
+                {
+                    Name = trimmed,
+                    IsSynchronized = true,
+                    SyncEpochMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                };
+                _db.ScreenGroups.Add(ng);
+                groups.Add(ng);
+                existingNames.Add(trimmed);
+                added = true;
+            }
+        }
+        if (added) await _db.SaveChangesAsync();
+
+        var result = groups
+            .OrderBy(g => g.Name)
+            .Select(g =>
+            {
+                var members = screens.Where(s => string.Equals((s.GroupName ?? "Genel").Trim(), g.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+                return new
+                {
+                    id = g.Id,
+                    name = g.Name,
+                    description = g.Description,
+                    isSynchronized = g.IsSynchronized,
+                    syncEpochMs = g.SyncEpochMs,
+                    screenCount = members.Count,
+                    onlineCount = members.Count(m => m.IsOnline),
+                    deviceCodes = members.Select(m => m.DeviceCode).ToList()
+                };
+            });
+
+        return Ok(result);
+    }
+
+    [HttpPost("groups")]
+    public async Task<IActionResult> CreateScreenGroup([FromBody] UpsertScreenGroupRequest req)
+    {
+        var name = (req.Name ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(name))
+            return BadRequest(new { success = false, message = "Lütfen grup adını girin." });
+
+        var exists = await _db.ScreenGroups.AnyAsync(g => g.Name.ToLower() == name.ToLower());
+        if (exists)
+            return Conflict(new { success = false, message = $"\"{name}\" adında bir grup zaten mevcut." });
+
+        var grp = new ScreenGroup
+        {
+            Name = name,
+            Description = (req.Description ?? "").Trim(),
+            IsSynchronized = req.IsSynchronized,
+            SyncEpochMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+        _db.ScreenGroups.Add(grp);
+        await _db.SaveChangesAsync();
+
+        return Ok(new { success = true, group = grp, message = $"\"{name}\" grubu oluşturuldu." });
+    }
+
+    [HttpPut("groups/{id:guid}")]
+    public async Task<IActionResult> UpdateScreenGroup(Guid id, [FromBody] UpsertScreenGroupRequest req)
+    {
+        var grp = await _db.ScreenGroups.FindAsync(id);
+        if (grp == null) return NotFound(new { success = false, message = "Grup bulunamadı." });
+
+        var oldName = grp.Name;
+        var newName = (req.Name ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(newName))
+            return BadRequest(new { success = false, message = "Grup adı boş olamaz." });
+
+        if (!string.Equals(oldName, newName, StringComparison.OrdinalIgnoreCase))
+        {
+            var dup = await _db.ScreenGroups.AnyAsync(g => g.Id != id && g.Name.ToLower() == newName.ToLower());
+            if (dup) return Conflict(new { success = false, message = $"\"{newName}\" adında başka bir grup var." });
+        }
+
+        grp.Name = newName;
+        grp.Description = (req.Description ?? "").Trim();
+        grp.IsSynchronized = req.IsSynchronized;
+        grp.UpdatedAt = DateTime.UtcNow;
+
+        var affected = await _db.Screens.Where(s => s.GroupName == oldName).ToListAsync();
+        foreach (var s in affected)
+        {
+            s.GroupName = newName;
+            s.UpdatedAt = DateTime.UtcNow;
+        }
+        await _db.SaveChangesAsync();
+
+        foreach (var s in affected)
+        {
+            await _hub.Clients.Group($"device_{s.DeviceCode}").SendAsync("ScreenConfigUpdated", new
+            {
+                deviceCode = s.DeviceCode,
+                groupName = newName
+            });
+        }
+
+        return Ok(new { success = true, group = grp, message = $"\"{newName}\" grubu güncellendi." });
+    }
+
+    [HttpDelete("groups/{id:guid}")]
+    public async Task<IActionResult> DeleteScreenGroup(Guid id)
+    {
+        var grp = await _db.ScreenGroups.FindAsync(id);
+        if (grp == null) return NotFound(new { success = false, message = "Grup bulunamadı." });
+        if (string.Equals(grp.Name, "Genel", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { success = false, message = "Varsayılan \"Genel\" grubu silinemez." });
+
+        await EnsureScreenGroupExistsAsync("Genel");
+        var members = await _db.Screens.Where(s => s.GroupName == grp.Name).ToListAsync();
+        foreach (var m in members)
+        {
+            m.GroupName = "Genel";
+            m.UpdatedAt = DateTime.UtcNow;
+        }
+        _db.ScreenGroups.Remove(grp);
+        await _db.SaveChangesAsync();
+
+        foreach (var m in members)
+        {
+            await _hub.Clients.Group($"device_{m.DeviceCode}").SendAsync("ScreenConfigUpdated", new
+            {
+                deviceCode = m.DeviceCode,
+                groupName = "Genel"
+            });
+        }
+
+        return Ok(new { success = true, message = $"\"{grp.Name}\" grubu silindi, ekranları Genel grubuna taşındı." });
+    }
+
+    [HttpPost("groups/{id:guid}/sync-now")]
+    public async Task<IActionResult> SyncGroupPlaybackNow(Guid id)
+    {
+        var grp = await _db.ScreenGroups.FindAsync(id);
+        if (grp == null) return NotFound(new { success = false, message = "Grup bulunamadı." });
+
+        var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        grp.IsSynchronized = true;
+        grp.SyncEpochMs = nowMs;
+        grp.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var members = await _db.Screens.Where(s => s.GroupName == grp.Name).ToListAsync();
+        foreach (var m in members)
+        {
+            await _hub.Clients.Group($"device_{m.DeviceCode}").SendAsync("GroupSyncReset", new
+            {
+                groupName = grp.Name,
+                syncEpochMs = nowMs,
+                serverNowMs = nowMs
+            });
+        }
+
+        return Ok(new { success = true, syncEpochMs = nowMs, count = members.Count, message = $"\"{grp.Name}\" grubundaki {members.Count} ekran aynı anda sıfırdan senkronize edildi." });
+    }
+
+    private async Task EnsureScreenGroupExistsAsync(string groupName)
+    {
+        var trimmed = (groupName ?? "").Trim();
+        if (string.IsNullOrEmpty(trimmed)) return;
+        var exists = await _db.ScreenGroups.AnyAsync(g => g.Name.ToLower() == trimmed.ToLower());
+        if (!exists)
+        {
+            _db.ScreenGroups.Add(new ScreenGroup
+            {
+                Name = trimmed,
+                IsSynchronized = true,
+                SyncEpochMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            });
+            await _db.SaveChangesAsync();
+        }
+    }
+
+    /// <summary>
     /// Seçilen ekranları tek seferde belirtilen gruba dahil eder (Yeni grup oluşturma veya grup üyelerini düzenleme).
     /// </summary>
     [HttpPost("groups/assign")]
@@ -614,9 +1106,11 @@ public class ScreensController : ControllerBase
         if (string.IsNullOrWhiteSpace(grp))
             return BadRequest(new { success = false, message = "Lütfen grup adını girin." });
 
+        await EnsureScreenGroupExistsAsync(grp);
+
         var codes = (req.DeviceCodes ?? new List<string>()).Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).ToHashSet();
         if (codes.Count == 0)
-            return BadRequest(new { success = false, message = "Gruba eklenecek en az bir ekran seçin." });
+            return Ok(new { success = true, updatedCount = 0, groupName = grp, message = $"\"{grp}\" grubu kaydedildi." });
 
         var screens = await _db.Screens.Where(s => codes.Contains(s.DeviceCode)).ToListAsync();
         foreach (var s in screens)
@@ -707,6 +1201,13 @@ public class ScreensController : ControllerBase
     }
 }
 
+public class UpsertScreenGroupRequest
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Description { get; set; } = string.Empty;
+    public bool IsSynchronized { get; set; } = true;
+}
+
 public class UpdateScreenBehaviorRequest
 {
     public string? Name { get; set; }
@@ -744,6 +1245,41 @@ public class ClientUpdateMetadata
     public DateTime UploadedAt { get; set; }
 }
 
+public class AndroidUpdateMetadata
+{
+    public string Version { get; set; } = string.Empty;
+    public int VersionCode { get; set; }
+    public string FileName { get; set; } = string.Empty;
+    public string DownloadUrl { get; set; } = string.Empty;
+    public long FileSizeBytes { get; set; }
+    public string Notes { get; set; } = string.Empty;
+    public DateTime UploadedAt { get; set; }
+}
+
+public class AndroidBase64UploadRequest
+{
+    public string Base64Data { get; set; } = string.Empty;
+    public string? Version { get; set; }
+    public int VersionCode { get; set; }
+    public string? Notes { get; set; }
+}
+
+public class ScreenTelemetryRequest
+{
+    public string? CurrentSlide { get; set; }
+    public string? PlaybackEngine { get; set; }
+    public string? LastError { get; set; }
+    public bool IsPreview { get; set; } = false;
+}
+
+public class ScreenLiveTelemetry
+{
+    public string CurrentSlide { get; set; } = string.Empty;
+    public string PlaybackEngine { get; set; } = string.Empty;
+    public string LastError { get; set; } = string.Empty;
+    public DateTime ReportedAtUtc { get; set; } = DateTime.UtcNow;
+}
+
 public class CommitClientUpdateRequest
 {
     public string UploadId { get; set; } = string.Empty;
@@ -760,6 +1296,7 @@ public class KioskHandshakeRequest
     public string? Resolution { get; set; }
     public string? PairingCode { get; set; }
     public bool ForceDeviceCode { get; set; } = false;
+    public bool IsPreview { get; set; } = false;
 }
 
 public class PairScreenRequest

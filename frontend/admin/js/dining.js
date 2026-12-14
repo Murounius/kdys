@@ -495,30 +495,53 @@ async function handleMenuImageUpload(input) {
   await processMenuImageFile(file, apiKey);
 }
 
+function readMenuPdfAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('PDF dosyası okunamadı.'));
+    reader.onload = () => {
+      const str = String(reader.result || '');
+      const base64 = str.includes(',') ? str.split(',')[1] : str;
+      resolve({ mime: file.type || 'application/pdf', base64 });
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 async function processMenuImageFile(file, apiKey) {
   const statusBar = document.getElementById('aiParseStatusBar');
+  const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+  if (isPdf && file.size > 18 * 1024 * 1024) {
+    showToast('PDF dosyası 18 MB sınırını aşıyor. Daha küçük bir PDF veya ekran görüntüsü yükleyin.', 'error');
+    return;
+  }
+
   if (statusBar) {
     statusBar.style.display = 'block';
     statusBar.className = 'notice';
-    statusBar.textContent = 'Görsel hazırlanıyor ve okunuyor, lütfen bekleyin...';
+    statusBar.textContent = isPdf
+      ? 'PDF yemek menüsü hazırlanıyor ve okunuyor, lütfen bekleyin...'
+      : 'Görsel hazırlanıyor ve okunuyor, lütfen bekleyin...';
   }
 
   let imgData;
   try {
-    imgData = await compressImageFileToJpegBase64(file, 1400);
+    imgData = isPdf
+      ? await readMenuPdfAsBase64(file)
+      : await compressImageFileToJpegBase64(file, 1400);
   } catch (e) {
     if (statusBar) statusBar.style.display = 'none';
-    showToast('Görsel dosyası açılamadı.', 'error');
+    showToast(isPdf ? 'PDF dosyası açılamadı.' : 'Görsel dosyası açılamadı.', 'error');
     return;
   }
 
-  const promptText = `Bu haftalık yemek menüsü görselini eksiksiz oku. Sadece saf JSON dizisi döndür (markdown veya açıklama yok).
+  const promptText = `Bu haftalık yemek menüsü ${isPdf ? 'PDF belgesini' : 'görselini'} eksiksiz oku. Sadece saf JSON dizisi döndür (markdown veya açıklama yok).
 Format: [{"dayName":"Pazartesi","dateStr":"YYYY-MM-DD","breakfast":["..."],"lunch":["..."],"dinner":["..."]}]
 ÖNEMLİ: Pazartesi'den Pazar'a kadar TÜM 7 GÜNÜ ve özellikle son sütun/satırdaki PAZAR AKŞAM yemeğini kesinlikle atlamadan oku.
 Türkçe karakterleri (ç,ğ,ı,İ,ö,ş,ü) eksiksiz ve doğru yaz. Tarih okunabiliyorsa YYYY-MM-DD yaz, yoksa boş bırak.`;
 
   // 1. Kullanıcının API anahtarında gerçekten aktif olan modelleri ListModels ile otomatik keşfet
-  let models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-flash-latest'];
+  let models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.0-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
   try {
     if (statusBar) statusBar.textContent = 'API anahtarı ve uygun modeller kontrol ediliyor...';
     const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
@@ -538,16 +561,19 @@ Türkçe karakterleri (ç,ğ,ı,İ,ö,ş,ü) eksiksiz ve doğru yaz. Tarih okuna
         .map(m => String(m.name || '').replace(/^models\//, ''))
         .filter(name => name.includes('gemini') && !name.includes('embedding') && !name.includes('tts') && !name.includes('image-generation'));
 
-      // Flash modellerini önceliklendir (en hızlı okuma için)
+      // Güncel Gemini 3.5 / 3.x Flash modellerini önceliklendir
       const prioritized = [
-        ...valid.filter(n => n === 'gemini-2.0-flash'),
-        ...valid.filter(n => n === 'gemini-2.5-flash'),
-        ...valid.filter(n => n === 'gemini-2.5-flash-lite' || n === 'gemini-2.0-flash-lite'),
-        ...valid.filter(n => n.includes('flash') && !['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash-lite'].includes(n)),
+        ...valid.filter(n => n === 'gemini-3.5-flash-lite'),
+        ...valid.filter(n => n === 'gemini-3.5-flash'),
+        ...valid.filter(n => n.startsWith('gemini-3') && n.includes('flash')),
+        ...valid.filter(n => n === 'gemini-flash-latest' || n === 'gemini-flash-lite-latest'),
+        ...valid.filter(n => n.includes('flash') && !n.includes('2.0') && !n.includes('2.5')),
+        ...valid.filter(n => n.startsWith('gemini-3')),
+        ...valid.filter(n => n.includes('flash')),
         ...valid.filter(n => !n.includes('flash'))
       ];
       if (prioritized.length > 0) {
-        models = [...new Set(prioritized)].slice(0, 5);
+        models = [...new Set(prioritized)].slice(0, 8);
       }
     }
   } catch (e) {}
@@ -556,7 +582,7 @@ Türkçe karakterleri (ç,ğ,ı,İ,ö,ş,ü) eksiksiz ve doğru yaz. Tarih okuna
   const errorLog = [];
 
   for (const model of models) {
-    if (statusBar) statusBar.textContent = `Görsel okunuyor (${model})...`;
+    if (statusBar) statusBar.textContent = `${isPdf ? 'PDF' : 'Görsel'} okunuyor (${model})...`;
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 60000);
@@ -753,10 +779,11 @@ async function loadDiningConfig() {
     if (document.getElementById('cfgDinnerStart')) document.getElementById('cfgDinnerStart').value = cfg.dinnerStartTime || '15:00';
 
     if (cfg.logoUrl) {
-      document.getElementById('cfgLogoUrl').value = cfg.logoUrl;
+      if (document.getElementById('cfgLogoUrl')) document.getElementById('cfgLogoUrl').value = cfg.logoUrl;
       const img = document.getElementById('cfgLogoPreview');
       if (img) { img.src = cfg.logoUrl; img.style.display = 'block'; }
     }
+    updateInstitutionHeaderPreview();
 
     // Slayt listesini ve embed listesini yükle
     let parsedSlides = [];
@@ -785,6 +812,7 @@ async function loadDiningConfig() {
     }
 
     AppState.slides = parsedSlides.map((s, idx) => ({
+      ...s,
       id: s.id || ('sl_' + Date.now() + '_' + idx),
       title: s.title || `Slayt ${idx + 1}`,
       type: s.type || 'image',
@@ -792,7 +820,9 @@ async function loadDiningConfig() {
       html: s.html || '',
       streamId: s.streamId || '',
       durationSeconds: Number(s.durationSeconds) || Number(cfg.sideZoneSlideIntervalSeconds) || 15,
-      waitForEnd: typeof s.waitForEnd === 'boolean' ? s.waitForEnd : (s.type === 'video'),
+      waitForEnd: typeof s.waitForEnd === 'boolean' ? s.waitForEnd : (s.type === 'video' || s.type === 'split_screen'),
+      blurBg: !!s.blurBg,
+      frameless: !!s.frameless,
       targetScreen: s.targetScreen || 'ALL',
       isActive: s.isActive !== false,
       scheduleMode: s.scheduleMode || (s.startDate ? 'single_date' : 'always'),
@@ -806,6 +836,9 @@ async function loadDiningConfig() {
     AppState.seminarPrograms = Array.isArray(parsedSeminars) ? parsedSeminars : [];
 
     if (typeof renderSlidesList === 'function') renderSlidesList();
+    if (typeof renderSlidesSeminarBanner === 'function') renderSlidesSeminarBanner();
+    if (typeof refreshWeeklyOrderBadge === 'function') refreshWeeklyOrderBadge();
+    if (typeof renderSlideCalendar === 'function') renderSlideCalendar();
     if (typeof renderSeminarProgramsList === 'function') renderSeminarProgramsList();
     refreshOverviewStats();
   } catch (e) {}
@@ -815,26 +848,21 @@ async function pushFullDiningConfig(silent = false) {
   const cfg = AppState.diningConfig || {};
   const payload = {
     institutionName: document.getElementById('cfgInstName')?.value.trim() || cfg.institutionName || 'Kurumsal Dijital Yayın Sistemi',
-    logoUrl: document.getElementById('cfgLogoUrl')?.value || cfg.logoUrl || '',
+    logoUrl: document.getElementById('cfgLogoUrl') ? document.getElementById('cfgLogoUrl').value : (cfg.logoUrl || ''),
     showDishImages: false,
     showAllergens: false,
     showCalories: false,
-    showMarqueeTicker: document.getElementById('cfgShowTicker')?.checked !== false,
-    showWeeklySummaryInSideZone: document.getElementById('cfgShowWeeklySlide') ? document.getElementById('cfgShowWeeklySlide').checked : true,
+    showMarqueeTicker: cfg.showMarqueeTicker !== false,
+    showWeeklySummaryInSideZone: document.getElementById('slidesWeeklyEnabledChk') ? document.getElementById('slidesWeeklyEnabledChk').checked : (cfg.showWeeklySummaryInSideZone !== false),
     showAnnouncementsInSideZone: false,
-    breakfastStartTime: document.getElementById('cfgBreakfastStart')?.value || '22:00',
-    lunchStartTime: document.getElementById('cfgLunchStart')?.value || '10:00',
-    dinnerStartTime: document.getElementById('cfgDinnerStart')?.value || '15:00',
-    sideZoneSlideIntervalSeconds: parseInt(document.getElementById('cfgSlideInterval')?.value, 10) || 15,
-    marqueeTickerText: document.getElementById('cfgTicker')?.value || 'Afiyet olsun.',
+    breakfastStartTime: cfg.breakfastStartTime || '22:00',
+    lunchStartTime: cfg.lunchStartTime || '10:00',
+    dinnerStartTime: cfg.dinnerStartTime || '15:00',
+    sideZoneSlideIntervalSeconds: parseInt(document.getElementById('slidesWeeklyDurationInp')?.value, 10) || Number(cfg.sideZoneSlideIntervalSeconds) || 15,
+    marqueeTickerText: cfg.marqueeTickerText || 'Afiyet olsun.',
     sideZoneCustomMediaJson: JSON.stringify(AppState.slides || []),
-    mainZoneDisplayMode: document.getElementById('cfgDisplayMode')?.value || 'fullscreen_slideshow',
-    mainZoneCustomMediaJson: JSON.stringify({
-      _safeMargin: {
-        padX: Math.max(0, parseInt(document.getElementById('cfgSafePadX')?.value, 10) || 0),
-        padY: Math.max(0, parseInt(document.getElementById('cfgSafePadY')?.value, 10) || 0)
-      }
-    }),
+    mainZoneDisplayMode: 'fullscreen_slideshow',
+    mainZoneCustomMediaJson: cfg.mainZoneCustomMediaJson || '{}',
     externalEmbedHtml: '',
     showExternalEmbed: false,
     externalEmbedSlideTitle: 'Web İçeriği',
@@ -874,6 +902,7 @@ async function uploadLogoFile(input) {
       const img = document.getElementById('cfgLogoPreview');
       img.src = data.url;
       img.style.display = 'block';
+      updateInstitutionHeaderPreview();
       showToast('Logo yüklendi. Kaydet butonuna basarak yayına alın.', 'success');
     }
   } catch (e) {
@@ -886,4 +915,28 @@ function clearLogo() {
   document.getElementById('cfgLogoUrl').value = '';
   const img = document.getElementById('cfgLogoPreview');
   if (img) { img.src = ''; img.style.display = 'none'; }
+  updateInstitutionHeaderPreview();
+}
+
+function updateInstitutionHeaderPreview() {
+  const titleEl = document.getElementById('instHeaderPreviewTitle');
+  const logoEl = document.getElementById('instHeaderPreviewLogo');
+  if (titleEl) {
+    titleEl.textContent = document.getElementById('cfgInstName')?.value.trim() || 'Kurumsal Dijital Yayın Sistemi';
+  }
+  if (logoEl) {
+    const url = document.getElementById('cfgLogoUrl')?.value.trim() || '';
+    if (url) {
+      logoEl.src = url;
+      logoEl.style.display = 'block';
+    } else {
+      logoEl.src = '';
+      logoEl.style.display = 'none';
+    }
+  }
+}
+
+async function saveWeeklyMenuFontSize() {
+  const ok = await pushFullDiningConfig(true);
+  if (ok) showToast('Yemek menüsü tablo yazı boyutu güncellendi ve ekranlara gönderildi.', 'success');
 }

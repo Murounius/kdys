@@ -1,0 +1,5 @@
+# KDYS Google TV / Android TV IP Listesi
+# Her satira bir TV IP adresi yazin (# ile baslayan satirlar yok sayilir)
+# Ornek:
+10.35.11.49
+10.35.11.78
