@@ -1,4 +1,4 @@
-# KDYS — Kurumsal Dijital Yayın Sistemi
+# KDYS (Kurumsal Dijital Yayın Sistemi)
 
 Kurumların yemekhane bilgi ekranlarını, duyuru televizyonlarını ve konferans salonu ekranlarını tek merkezden yönetmesi için geliştirilmiş açık kaynaklı dijital yayın (digital signage) yazılımıdır.
 
@@ -6,11 +6,11 @@ Kurumların yemekhane bilgi ekranlarını, duyuru televizyonlarını ve konferan
 
 ## Temel Özellikler
 
-* **Yemek Menüsü Planlama (Sınırsız Hafta):** İstediğiniz kadar ileri tarihe haftalık kahvaltı, öğle ve akşam menüsü planlama, kayıtlı haftaları başka haftalara kopyalama, metinden veya görselden menü aktarma.
-* **Tarih Bazlı Slayt Takvimi:** Her slayta ayrı süre ve tarih atama. 30+ görseli tek seferde yükleyip belirlenen tarihten itibaren gün gün otomatik dağıtma (ör. Ramazan takvimi), sürükle-bırak sıralama, aynı güne birden fazla slayt ekleme.
+* **Yemek Menüsü Planlama :** İstediğiniz kadar ileri tarihe haftalık kahvaltı, öğle ve akşam menüsü planlama, kayıtlı haftaları başka haftalara kopyalama, metinden veya görselden menü aktarma.
+* **Tarih Bazlı Slayt Takvimi:** Her slayta ayrı süre ve tarih atama. Birden fazla görseli tek seferde yükleyip belirlenen tarihten itibaren gün gün otomatik dağıtma (ör. Ramazan takvimi), sürükle-bırak sıralama, aynı güne birden fazla slayt ekleme.
 * **Canlı Ekran ve Bölge Yayını:** Bilgisayardaki bir pencereyi (ör. YouTube canlı yayını) veya fareyle seçilen belirli bir ekran alanını hedef ekranlara tam ekran olarak ya da slayt döngüsü içinde belirlenen süre boyunca yayınlama.
 * **Dahili Görsel Düzenleyici:** Ek programa ihtiyaç duymadan görsel kırpma, döndürme, parlaklık ayarı ve başlık ekleyerek doğrudan slaytlara gönderme.
-* **Konferans Salonu Yönetimi:** 5 masa ekranı ve 1 dikey kürsü ekranını anlık olarak konuşmacı, afiş, video veya sayaç modunda yönetme.
+* **Konferans Salonu Yönetimi:** Masa ekranlarını ve dikey kürsü ekranını anlık olarak konuşmacı, afiş, video veya sayaç modunda yönetme.
 * **Otomatik Sunucu Keşfi ve MAC Eşleştirme:** İstemci uygulamaları yerel ağda sunucuyu otomatik bulur; sunucu IP adresi değişse dahi ekranlar kesintisiz çalışmaya devam eder.
 * **Çoklu Platform İstemci Uygulamaları:** Web tarayıcı gerektirmeden tam ekran veya pencere modunda çalışan **Windows**, **Android**, **Google TV** ve **Pardus** istemcileri.
 * **Ferah Arayüz ve Tema Seçeneği:** Göz yormayan açık tema varsayılan olarak gelir; kullanıcı tek tıkla koyu temaya geçebilir.
